@@ -2,6 +2,11 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.273.2 (Jan 1): The picture starts on High
+- **Picture is on High from the first start:** smooth edges everywhere and soft shadows where things meet. If you've picked a level in the pause menu yourself, it stays as it is. Medium and Low are for a PC that can't keep up.
+- **No more stripes in the soft shadows.** With a post or a wall right in front of your eyes, hard stripes fell on whatever stood behind it. Walls close by no longer go nearly black either.
+- **Soft shadows fade in the fog.** On Mimban and in smoky wrecks they showed through it as dark patches.
+
 ## v0.273.1 (Jan 1): The pilot's arms, and Skip in the elevator
 **1140 Prism Court, the elevator shaft**
 - Cutting the elevator open, the pilot holds the cutter in front of his chest with both elbows down. He had one arm right across his face. The cutter's lance is a little longer for it.

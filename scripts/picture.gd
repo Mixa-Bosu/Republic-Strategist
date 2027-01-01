@@ -9,6 +9,7 @@ extends RefCounted
 const PREFS := "user://ui.cfg"
 const LEVELS := ["Low", "Medium", "High"]
 const ABOUT := ["Rough edges", "Smooth edges in scenes", "Smooth edges, soft shadows"]
+const START := 2                # until one picks a level
 const GROUP := &"soft_shadow"
 const VIEWS := &"fine_view"     # the story's and the cutscenes' own pictures
 const SHARP := &"sharp_view"    # the 3D pictures in the menus (SharpView)
@@ -22,7 +23,7 @@ static var _played := 0        # parts of a story on the screen that count as a 
 static func level() -> int:
 	if _level < 0:
 		var cfg := ConfigFile.new()
-		_level = clampi(int(cfg.get_value("picture", "level", 1)), 0, 2) if cfg.load(PREFS) == OK else 1
+		_level = clampi(int(cfg.get_value("picture", "level", START)), 0, 2) if cfg.load(PREFS) == OK else START
 	return _level
 
 
