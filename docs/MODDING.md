@@ -91,7 +91,12 @@ Captain: Commander on deck!
 
 All commands are listed at the top of `scripts/vn/story.gd`.
 
-> When exporting the game, add `*.txt, *.json` to **Export → Resources → Filters to export non-resource files** so the story files come along.
+## Exporting the game
+
+The settings are in the project (`export_presets.cfg`): **Project → Export → Windows Desktop → Export Project**. You get an `.exe` and a `.pck`, and they have to stay together.
+
+- A preset of your own needs `*.txt, *.json, CHANGELOG.md` in **Resources → Filters to export non-resource files/folders**. Without it the story is missing, and so is the version on the title screen.
+- `local_music/` is left out, so your own tracks don't end up in a game you pass on. In an exported game, put them in `%APPDATA%\Godot\app_userdata\Republic Strategist\music`.
 
 ## Where everything is
 

@@ -2,6 +2,10 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.271.1 (Jan 1): Exporting the game
+- The export settings come with the project now: Project > Export > Windows Desktop. The whole story is in the exported game, and the title screen shows its version there too.
+- Music you put in `local_music` stays out of the export. Your own music folder (DEV > Open my music folder) works in an exported game as well.
+
 ## v0.271 (Jan 1): What's coming next
 **The story log**
 - Crew records have a new first page, "Stories": every story that isn't over on one page, with its next step. "Ready now" waits for you and has the button that takes you there, "Coming up" says how many turns are left or how much friendship is missing ("Friendship: 12/20", with a bar), and "Later" says what has to happen first. The main story is on top with what's still open in its chapter.
