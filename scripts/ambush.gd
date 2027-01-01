@@ -15,7 +15,8 @@ extends RefCounted
 ##   over()      how it went: who came home, who didn't
 ##
 ## State: the team's own entry in Game.contacts.out has "trap" = {"ends": turn}
-## for as long as they hold out. There is never more than one.
+## for as long as they hold out, and "ally", the man their regiment lends you.
+## There is never more than one team in it.
 
 const ODDS := 0.34        ## of a failed one
 const FIRST := 3          ## never before this many teams have come home
@@ -27,8 +28,7 @@ const EXTRA := 1          ## points on top in every skill the job trains
 const THANKS := 6         ## relations, with everybody out
 const SOME := 2           ## ... and with a man or more left there
 
-## What a regiment sends along: the class, by its key. He is one of the men who
-## fight beside you on their jobs (ContactJobs), the first of that class.
+## What a regiment sends along: the class, by its key.
 const SENDS := {"38": "ordnance", "496": "medic", "91": "barc", "50": "arf"}
 
 ## Droids by how many men are pinned: [at the three places, in each lot after].
@@ -144,23 +144,23 @@ static func best() -> Array:
 	return free_men().slice(0, SEATS)
 
 
-## The man their regiment sends along.
-static func ally(reg: String) -> Dictionary:
-	var ids := []
-	for j in ContactJobs.COMMAND.get(reg, []):
-		for id in j.men:
-			if not id in ids:
-				ids.append(id)
-	if Beside.FIGHTS.has(reg):
-		for id in Beside.FIGHTS[reg].men:
-			if not id in ids:
-				ids.append(id)
-	if ids.is_empty():
-		var t: Dictionary = Kamino.fresh_clone()
-		t.merge({"ally": true, "uid": -3000, "unit": Contacts.unit(reg), "cls": String(SENDS.get(reg, "infantry"))}, true)
-		return t
-	var of := ids.filter(func(id): return String(Cast.info(id).get("cls", "infantry")) == String(SENDS.get(reg, "")))
-	return Beside._man(reg, String(of[0] if not of.is_empty() else ids[0]), -3000)
+## The man their regiment sends along: one of its rank and file with a number for
+## a name, in its own armour. The same man until it's over (g.trap.ally).
+static func ally(g: Dictionary) -> Dictionary:
+	if not g.trap.has("ally"):
+		g.trap.ally = _one_of(String(g.reg))
+	return g.trap.ally
+
+
+static func _one_of(reg: String) -> Dictionary:
+	var t: Dictionary = Kamino.fresh_clone()
+	for k in ["unassigned", "kamino"]:
+		t.erase(k)
+	t.merge({"ally": true, "uid": -3000, "unit": Contacts.unit(reg), "reg": reg, "cls": String(SENDS.get(reg, "infantry")), "rank": ["private", "private", "lance"].pick_random()}, true)
+	var kit := Contacts._kit(reg, t.cls)
+	if Bodygroups.kits().has(kit):
+		t.body = {"armour": kit}
+	return t
 
 
 # ================================================================ the fight
@@ -171,7 +171,7 @@ static func row(g: Dictionary, picked: Array) -> Dictionary:
 	var late: int = TURNS - turns_left(g)
 	return {"search": true, "world": String(g.pid), "title": "Search and rescue: %s" % world(g), "mission": "clear", "along": "", "men": [], "droids": DROIDS[i],
 		"lots": LOTS[i], "known": "", "edge": {}, "storm": false, "down": "Landed: %s, %s" % [world(g), Contacts.unit(String(g.reg))], "late": late,
-		"team": picked.map(func(e): return {"t": e.t, "army": int(e.army.id)}), "ally": ally(String(g.reg)), "pinned": g.men.map(func(m): return {"t": m.t, "army": int(m.army)}),
+		"team": picked.map(func(e): return {"t": e.t, "army": int(e.army.id)}), "ally": ally(g), "pinned": g.men.map(func(m): return {"t": m.t, "army": int(m.army)}),
 		"medic": g.get("medic", false), "own": {"pay": pay(g)}}
 
 

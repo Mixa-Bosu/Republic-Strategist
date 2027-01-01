@@ -2,6 +2,9 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.278.1 (Jan 2): A random trooper on the rescue
+- The trooper another regiment lends you for a rescue is one of its rank and file now, in its own armour, with a number for a name. It used to be somebody you already knew. The class still depends on the regiment, and he stays the same man until the rescue is over.
+
 ## v0.278 (Jan 1): Ambushed
 **When an expedition goes wrong**
 - About one failed expedition in three is an ambush now. Your men are pinned down on that world, their commander calls you, and you have three turns. It never happens to your first three teams, on jobs without any risk, or to two teams at once.

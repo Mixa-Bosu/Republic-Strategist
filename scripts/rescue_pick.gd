@@ -56,7 +56,7 @@ func fill() -> void:
 		if not all.any(func(e): return int(e.t.uid) == uid):
 			_pick.erase(uid)
 	var men := chosen().map(func(e): return e.t)
-	var their := Ambush.ally(String(g.reg))
+	var their := Ambush.ally(g)
 	var full: bool = ready_to_go()
 	var h := UITheme.title("Your men: %d of %d" % [men.size(), Ambush.SEATS], 18, UITheme.TEXT if full else UITheme.AMBER_TEXT)
 	h.size_flags_horizontal = Control.SIZE_EXPAND_FILL

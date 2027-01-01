@@ -477,7 +477,7 @@ func _fill_trap(g: Dictionary) -> void:
 	_col.add_child(UITheme.title("Men: %d" % g.men.size(), 18))
 	for m in g.men:
 		_name(m.t, "", UITheme.MUTED)
-	var their := Ambush.ally(String(g.reg))
+	var their := Ambush.ally(g)
 	_facts([["person", "Gunship", "2 of your men"], ["helmet", Contacts.unit(String(g.reg)), "1 %s" % String(Classes.info(String(their.cls)).name)]])
 	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
