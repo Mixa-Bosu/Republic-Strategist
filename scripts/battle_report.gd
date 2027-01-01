@@ -245,6 +245,9 @@ func _stats(list: Array) -> Control:
 
 # ================================================================ putting the words together
 
+## What a win is worth to the men aboard (Game._won_together).
+const FRIENDS := ["person", "Friendship +1: everyone aboard"]
+
 ## r is what battle.gd noted down (Battle.report), read after the campaign has
 ## settled who lived: {place, won, rounds, foes, foes_left, droids, men: [{t,
 ## kills, rank, down, ko (a [C] or a man of another regiment who came along: he was only knocked out)}], credits, supplies, intel, freed, what, kind, vip_lost, title,
@@ -264,6 +267,8 @@ static func ground(r: Dictionary) -> Dictionary:
 	for nm in r.get("freed", []):
 		gains.append(["person", "Freed: %s" % nm])
 	gains.append_array(r.get("lines", []))
+	if r.won and not r.get("test", false) and Game.take_bond():
+		gains.append(FRIENDS)
 	var next := ""
 	if r.get("test", false):
 		next = "Test battle: nothing saved"
@@ -309,6 +314,8 @@ static func prize(r: Dictionary, d: Dictionary, taken: bool, squad: String, line
 		# (Who holds her is in the title already.)
 		gains.append([icon, String(l).get_slice(" captured: ", 1) if icon == "credit" else (String(l).get_slice(" not captured. ", 1) if icon == "ship" else String(l))])
 	gains.append_array(r.get("lines", []))      # (who took over, who moved up)
+	if taken and Game.take_bond():
+		gains.append(FRIENDS)
 	if c.hurt > 0 and (taken or not Game.must_board(d)):      # (the first one: they're patched up for another go)
 		gains.append(_beds(c.hurt))
 	var fought: bool = r.has("foes")

@@ -97,8 +97,9 @@ static func sync() -> void:
 ## many turns the hunt has been on.
 static func tick(into: int) -> void:
 	var s := state()
-	if String(s.get("ask", "")) == "" and into >= AFTER and _free() and Cast.close_enough("tessek", Cast.MISSION_REL):
+	if String(s.get("ask", "")) == "" and step() == "" and into >= AFTER and _free() and Cast.close_enough("tessek", Cast.MISSION_REL) and SideStories.queue() == 0:
 		s.ask = "ready"
+		SideStories.called()
 		Game._log("Cpl. Soi would like a word, sir. He says it isn't about the scopes.", "soi_ask", {})
 		Game.changed.emit()
 	# (A world you held before any of this.)

@@ -2,7 +2,8 @@ class_name CrewRecords
 extends Control
 ## The crew records. Everybody with a story on the left, whoever you picked
 ## alive in the middle, and what he has for you on the right, each with what
-## gets it going. The main story has a card of its own on top.
+## gets it going. On top two cards: the story log (StoryPage: every story and
+## its next step) and the main story.
 ## Opened from the board in the corridor and from the comlink, so it isn't tied
 ## to an NPC.
 ## What there is to show comes from CrewFile.
@@ -16,7 +17,9 @@ const RIGHT := 404.0
 const TOP := 84.0
 const COLS := 3
 const TILE := Vector2(120, 112)
+const LOG := "log"
 const MAIN := "main"
+const CREW := "crew"                  ## open(): whoever you looked at last, but not the log
 const ACTS := {"talk": "Talk", "world": "Show", "ember": "Go", "research": "Open", "prizes": "Prizes", "platform": "Show", "watch": "Watch",
 	"open": "Open", "next": "Next turn", "defence": "Plan", "patrol": "Patrol", "office": "Office", "hangar": "Go", "relieve": "Land", "regiment": "Land"}
 const BACKDROPS := "res://assets/vn/backgrounds/"
@@ -24,13 +27,14 @@ const BACKDROPS := "res://assets/vn/backgrounds/"
 var where_is := Callable()            ## id -> the comlink's name for his room, "" = not aboard
 var blocked := Callable()             ## true while a talk is open on top
 
-var _picked := MAIN
+var _picked := LOG
 var _story: TextureProgressBar
 var _story_lbl: Label
 var _war: TextureProgressBar
 var _war_lbl: Label
 var _left: GlassPane
 var _right: GlassPane
+var _log: StoryPage
 var _tiles: VBoxContainer
 var _mid: Control
 var _list: VBoxContainer
@@ -108,6 +112,15 @@ func _ready() -> void:
 	side.add_child(_list)
 	_scroll.add_child(side)
 
+	_log = StoryPage.new(self)
+	_log.anchor_right = 1
+	_log.anchor_bottom = 1
+	_log.offset_left = _mid.offset_left
+	_log.offset_right = -34
+	_log.offset_top = TOP
+	_log.offset_bottom = -34
+	add_child(_log)
+
 
 func _meter(row: HBoxContainer, title: String, colour: String, help: String) -> Array:
 	var col := VBoxContainer.new()
@@ -136,10 +149,12 @@ func _meter(row: HBoxContainer, title: String, colour: String, help: String) -> 
 
 ## Opens on whoever you ask for, or on the one you looked at last.
 func open(who := "") -> void:
-	if who != "":
+	if who == CREW:
+		_picked = MAIN if _picked == LOG else _picked
+	elif who != "":
 		_picked = who
-	if _picked != MAIN and not _picked in CrewFile.people():
-		_picked = MAIN
+	if not _picked in [LOG, MAIN] and not _picked in CrewFile.people():
+		_picked = LOG
 	show()
 	move_to_front()
 	refresh()
@@ -179,24 +194,26 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_DOWN, KEY_S:
 			_step(0, 1)
 		KEY_ENTER, KEY_KP_ENTER, KEY_E:
-			if _picked != MAIN and not Cast.gone(_picked):
+			if not _picked in [LOG, MAIN] and not Cast.gone(_picked):
 				talk_requested.emit(_picked)
 		_:
 			return
 	get_viewport().set_input_as_handled()
 
 
-## The arrow keys: over the faces, with the main story as the row on top.
+## The arrow keys: over the faces, with the two cards as the row on top.
 func _step(x: int, y: int) -> void:
 	var who := CrewFile.people()
 	var at := who.find(_picked)
 	if at < 0:
-		at = 0 if y > 0 or x > 0 else -1
+		if x < 0 or y < 0 or who.is_empty():
+			_pick(LOG if x < 0 else _picked)
+		else:
+			_pick(MAIN if x > 0 and _picked == LOG else String(who[0]))
 	elif y < 0 and at < COLS:
-		at = -1
+		_pick(LOG if at == 0 else MAIN)
 	else:
-		at = clampi(at + x + y * COLS, 0, who.size() - 1)
-	_pick(MAIN if at < 0 else String(who[at]))
+		_pick(String(who[clampi(at + x + y * COLS, 0, who.size() - 1)]))
 
 
 func _pick(id: String) -> void:
@@ -218,7 +235,12 @@ static func _clear(box: Node) -> void:
 
 func _fill_tiles() -> void:
 	_clear(_tiles)
-	_tiles.add_child(_main_tile())
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 10)
+	_tiles.add_child(top)
+	var ready := StoryLog.rows().filter(func(r): return r.group == "now").size()
+	top.add_child(_card(LOG, "list", "Stories", "Ready: %d" % ready if ready > 0 else "What's next"))
+	top.add_child(_card(MAIN, "star", "Main story", "Chapter %d of %d" % [CrewFile.main_step() + 1, CrewFile.MAIN.size()]))
 	var grid := GridContainer.new()
 	grid.columns = COLS
 	grid.add_theme_constant_override("h_separation", 10)
@@ -237,32 +259,28 @@ func _tile_button(id: String) -> Button:
 	return b
 
 
-func _main_tile() -> Button:
-	var b := _tile_button(MAIN)
+## One of the two on top: an icon, its name and a line under it.
+func _card(id: String, icon: String, title: String, under: String) -> Button:
+	var b := _tile_button(id)
 	b.custom_minimum_size = Vector2(0, 64)
-	var at := CrewFile.main_step()
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.size_flags_stretch_ratio = 1.0
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 12)
+	row.add_theme_constant_override("separation", 11)
 	UITheme.fill(row)
 	row.offset_left = 12
-	row.offset_right = -12
+	row.offset_right = -8
 	b.add_child(row)
-	row.add_child(UITheme.line_icon("star", 30, UITheme.AMBER_TEXT if _picked == MAIN else UITheme.TEXT))
+	row.add_child(UITheme.line_icon(icon, 28, UITheme.AMBER_TEXT if _picked == id else UITheme.TEXT))
 	var col := VBoxContainer.new()
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 1)
 	row.add_child(col)
-	var top := HBoxContainer.new()
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(top)
-	var t := UITheme.title("Main story", 19)
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(t)
-	top.add_child(UITheme.label("Chapter %d of %d" % [at + 1, CrewFile.MAIN.size()], 15, UITheme.MUTED))
-	col.add_child(UITheme.label(String(CrewFile.MAIN[at].title), 15, UITheme.TEXT))
+	col.add_child(UITheme.title(title, 19))
+	col.add_child(UITheme.label(under, 15, UITheme.MUTED))
 	return b
 
 
@@ -325,10 +343,15 @@ func _fill_person() -> void:
 		_clear(_mid)
 		if _picked == MAIN:
 			_middle_story()
-		else:
+		elif _picked != LOG:
 			_middle_man(_picked)
 	_clear(_list)
 	_scroll.scroll_vertical = 0
+	_right.visible = _picked != LOG
+	_log.visible = _picked == LOG
+	if _picked == LOG:
+		_log.fill()
+		return
 	if _picked == MAIN:
 		_story_list()
 	else:
@@ -430,7 +453,7 @@ func _friendship(col: VBoxContainer, id: String) -> void:
 	var levels := []
 	for r in Cast.REL_NAMES:
 		levels.append("%s: %d" % [r[1], r[0]])
-	box.set_meta("help", "Friendship\n%s\nNew questions, kind answers: goes up" % "\n".join(levels))
+	box.set_meta("help", "Friendship\n%s\nNew questions: +1 each\n%s" % ["\n".join(levels), CrewFile.friendly()])
 	col.add_child(box)
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -525,7 +548,7 @@ func _man_list(id: String) -> void:
 	if not first.is_empty():
 		_list.add_child(_entry(first, false))
 	for e in entries:
-		_list.add_child(_entry(e, Game.cast_dead(id)))      # (what a missing man has to tell can still come)
+		_list.add_child(_entry(e, Game.cast_dead(id) and not StoryLog.goes_on(id, e)))      # (what a missing man has to tell can still come)
 	if not dead and Cast.known(id):
 		var left := CrewFile.questions(id)
 		if left > 0:
@@ -614,8 +637,8 @@ func _entry(e: Dictionary, missed: bool) -> Control:
 	return p
 
 
-## A line of the main story's checklist.
-func _goal(g: Dictionary) -> Control:
+## A line of the main story's checklist, with its tip under it or without.
+func _goal(g: Dictionary, tips := true) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 7)
 	var ic := UITheme.line_icon("done" if g.done else "todo", 15, UITheme.GREEN if g.done else UITheme.GOLD)
@@ -625,13 +648,16 @@ func _goal(g: Dictionary) -> Control:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", -4)
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if not tips:      # one line: level with its button
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		col.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(col)
 	# (What's in brackets is the tip.)
 	var text := String(g.text)
 	if text.get_slice(" (", 1).left(1).is_valid_int():      # ("Meet the crew (3/14)" is a number, no tip)
 		text = text.replace(" (", ": ").trim_suffix(")")
 	col.add_child(UITheme.label(text.get_slice(" (", 0), 15, UITheme.MUTED if g.done else UITheme.AMBER_TEXT, true))
-	if not g.done and text.contains(" ("):
+	if tips and not g.done and text.contains(" ("):
 		var tip := text.get_slice(" (", 1).trim_suffix(")")
 		col.add_child(UITheme.label(tip.substr(0, 1).to_upper() + tip.substr(1), 14, UITheme.MUTED, true))
 	if not g.done and String(g.get("act", "")) != "":

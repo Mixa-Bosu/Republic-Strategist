@@ -4,8 +4,8 @@ extends RefCounted
 ## holes and a joke with a long middle.
 ##
 ##   1  Somebody nods off at Chime's console, and Rook has the whole bunk room
-##      up at three in the morning (bunks.txt). From the turn he has told you
-##      about his eleven (Talks, "Eleven names"), and once Mimban is near
+##      up at three in the morning (bunks.txt). FIRST turns after he has told
+##      you about his eleven (Talks, "Eleven names")
 ##   2  Two to four turns later Vale reads out what became of the last men on
 ##      that ridge (report.txt). Rook goes back to his lockers
 ##   3  You talk to him: RidgeRun plays what he tells you, part by part
@@ -26,7 +26,7 @@ extends RefCounted
 ##              asks    he'd like to go back there for a night: "Talk to Lt. Rook"
 ##              night   RidgeRun, from `part` (its NIGHT)
 ##              over    six men out, six men back, and the joke to its end
-##   near       the turn all of it could begin
+##   near       the turn he told you about his eleven
 ##   since      the turn of the last scene
 ##   due        the scene main.gd should play now
 ##   part       which part of RidgeRun you're in
@@ -102,12 +102,13 @@ static func tick() -> void:
 		return
 	match step():
 		"":
-			if not Game.story.get("done", {}).has(KNOWN) or not Cast.close_enough("rook", Cast.STORY_REL) or not near():
+			if not Game.story.get("done", {}).has(KNOWN) or not Cast.close_enough("rook", Cast.STORY_REL):
 				return
 			if not s.has("near"):
 				s.near = Game.turn
-			if Game.turn >= int(s.near) + FIRST and _can("ridge_bunks"):
+			if Game.turn >= int(s.near) + FIRST and _can("ridge_bunks") and SideStories.queue() == 0:
 				s.due = "ridge_bunks"
+				SideStories.called()
 				Game.changed.emit()
 		"bunks":
 			var n := Game.turn - int(s.get("since", 0))
@@ -123,15 +124,6 @@ static func tick() -> void:
 				_to("asks")
 
 
-## Is Mimban any business of yours yet? A world of yours is next to it, or a
-## fleet of yours is there. In a galaxy without it this never holds him up.
-static func near() -> bool:
-	if not Game.planets.has(WORLD):
-		return true
-	return there() or String(Game.planets[WORLD].owner) == Game.REPUBLIC \
-		or (Game.planets[WORLD].links as Array).any(func(l): return Game.planets.has(l) and String(Game.planets[l].owner) == Game.REPUBLIC)
-
-
 static func there() -> bool:
 	return Game.planets.has(WORLD) and Game.armies_at(WORLD, Game.REPUBLIC).any(func(a): return a.has("ship"))
 
@@ -142,11 +134,12 @@ static func here(word: String) -> bool:
 	return not Cast.gone(id) and not Cast.away(id) and not Game.cast_wounded(id)
 
 
-## Nothing else is going on: none of the chapters, and nobody waits for you in
-## the hangar.
+## Nothing else is going on: none of the chapters (while a pilot is in training
+## for Christophsis there's time for this), and nobody waits for you in the
+## hangar.
 static func calm() -> bool:
-	return SideStories._open() and Game.ground_call.is_empty() and Veteran.step() in ["", "general"] and Cold.step() in ["", "done"] \
-		and not Soi.step() in ["call", "run"] and not Emberwake.hunting() and Beside.asking("rook") == ""
+	return SideStories._open() and Game.ground_call.is_empty() and Veteran.step() in ["", "pilot", "general"] and Cold.step() in ["", "done"] \
+		and not Soi.step() in ["call", "run"] and not Emberwake.pressing() and Beside.asking("rook") == ""
 
 
 static func _can(what: String) -> bool:
@@ -372,10 +365,10 @@ static func entry() -> Dictionary:
 		"":
 			if not Game.story.get("done", {}).has(KNOWN):
 				return {"state": "locked"}
-			if not near():
-				return {"state": "now", "line": "Reach Mimban", "act": "world_" + WORLD}
 	if not calm():
 		return _waits("Opens after: another mission")
+	if step() == "" and String(state().get("due", "")) == "":
+		return {"state": "wait", "line": "", "act": "", "left": maxi(1, int(state().get("near", Game.turn)) + FIRST - Game.turn)}
 	return {"state": "wait", "line": "Next scene: starts by itself" if told() else "Opens by itself. Next turns", "act": "", "short": "In a few turns"}
 
 

@@ -49,11 +49,13 @@ You walk the Mixoo-1 yourself, and every menu lives in a room.
 
 Three rooms have to be put right first. The **mess** gets wrecked when the Bastion goes down, and the **firing range** and the **brig** aren't built at all. Press E at the wreck or the shut door, pick up to four troopers, and they do the work: you see them at it, and they stay off missions until it's done. More men are quicker. The mess is the first job, 60 credits, 20 supplies and two turns with two men. The brig costs 300 credits and 40 supplies, and nobody can be taken alive before it stands. The range costs 200 credits and 30 supplies, and it needs something to shoot at: the wrecks from two ground missions you've won. A campaign from before v0.263 has all three.
 
-The **comlink** shows where everybody is standing right now. Click a face and you're in front of him, click a room and you're in it. A gold face has a story waiting, a star is a new personal story. Beside it is a list of what's waiting for you, the main story first.
+The **comlink** shows where everybody is standing right now. Click a face and you're in front of him, click a room and you're in it. A gold face has a story waiting, a star is a new personal story. Beside it is a list of what's waiting for you, the main story first, and under that the next three stories and how far off they are.
 
 <img src="img/screens/comlink.jpg" alt="The comlink: the ship's decks as a blue hologram, with everybody's face where he stands" width="800">
 
-The crew live here too. They walk about, work, eat, sleep and talk to each other. Get close enough and you can listen, or press E and join in. **Crew records** keep track of everybody who has a story: what's done, what's next and how to get it going.
+The crew live here too. They walk about, work, eat, sleep and talk to each other. Get close enough and you can listen, or press E and join in. **Crew records** keep track of everybody who has a story: what's done, what's next and how to get it going. Their first card, **Stories**, is the story log: every open story on one page with its next step, such as "In 5 turns", "Friendship: 12/20" or "Reach Mygeeto". A personal story takes a friendship of 20, Soi's mission 30. Friendship goes up with kind answers, dinner in the mess and cards, and by 1 with everybody aboard when you win a battle (once a turn).
+
+<img src="img/screens/story_log.jpg" alt="The story log: the main story on top, Minks ready to talk, then who comes next and how far off they are" width="800">
 
 ## The war and its clock
 

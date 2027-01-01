@@ -366,9 +366,13 @@ static func landed(o: Dictionary, res: Dictionary, with: Dictionary) -> Dictiona
 		var n := int(res.get("mate_kills", 0))
 		var was_rank := RankRules.step(with)
 		if won or how == "down" or n > 0:
-			# (it goes in his record; the mess goes on talking about the last battle)
+			# (it goes in his record; the mess goes on talking about the last battle,
+			# and only a battle brings the crew closer)
 			var talk: Dictionary = Game.story.get("fight", {}).duplicate(true)
+			var bond := int(Game.story.get("bond", -1))
+			Game.story.bond = Game.turn
 			Game.log_fight(with, world(), won, n, false)
+			Game.story.bond = bond
 			if talk.is_empty():
 				Game.story.erase("fight")
 			else:

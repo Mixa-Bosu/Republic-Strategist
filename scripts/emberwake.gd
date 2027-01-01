@@ -39,7 +39,7 @@ const NAMED := "hunker_ship"   # the chapter in which he says her name
 const FIRE := "hunker_fire"    # ... and the one that ends on the gun deck
 const NEWS_AFTER := 3          # turns from her name to the broadcast
 const TRACKER_TURNS := 10      # a tracker campaign has no long-range array: this far into the hunt instead
-const REFIT_TURNS := 15        # what her shields take him
+const REFIT_TURNS := 8         # what her shields take him
 const HULL := 0.3              # what's left of her when she joins
 const WORN := 0.75             # she isn't in that queue only to fool them: she has been hit over Umbara
 const GARRISON := 0.8          # her droid crew, for the boarding
@@ -92,6 +92,12 @@ static func hunting() -> bool:
 	return step() in ["carida", "carida_call", "relay", "relay_won", "kuat", "yards", "fight", "adrift"]
 
 
+## ... and there's no time for anything else. (While a ship of yours is on its
+## way to the next place there is.)
+static func pressing() -> bool:
+	return hunting() and not step() in ["carida", "relay", "kuat"]
+
+
 ## She flies for you.
 static func ours() -> bool:
 	return step() in ["won", "refit", "done"]
@@ -105,7 +111,8 @@ static func tick(into: int) -> void:
 	var s := state()
 	match step():
 		"":
-			if named() and waits(into) == "":
+			if named() and waits(into) == "" and SideStories.queue() == 0:
+				SideStories.called()
 				_to("news")
 		"carida":
 			if not ship_at(CARIDA).is_empty():
@@ -129,13 +136,20 @@ static func told(talk: String) -> void:
 static func waits(into: int) -> String:
 	if not named():
 		return "Friendship"
-	if Kamino.used():
-		if not Kamino.online():
-			return "Needs: long-range array (%s)" % Cast.short_of("chime")
-	elif into < TRACKER_TURNS:
-		return "Opens in %s" % _turns(TRACKER_TURNS - into)
-	var left := int(state().get("named_turn", 0)) + NEWS_AFTER - Game.turn
-	return "Opens in %s" % _turns(left) if left > 0 else ""
+	if needs() != "":
+		return needs()
+	return "Opens in %s" % _turns(left(into)) if left(into) > 0 else ""
+
+
+## What you haven't got yet to hear the broadcast with ("" = nothing).
+static func needs() -> String:
+	return "Needs: long-range array (%s)" % Cast.short_of("chime") if Kamino.used() and not Kamino.online() else ""
+
+
+## Turns from now to the broadcast, once he has told you her name.
+static func left(into: int) -> int:
+	var n := int(state().get("named_turn", 0)) + NEWS_AFTER - Game.turn
+	return maxi(0, n if Kamino.used() else maxi(n, TRACKER_TURNS - into))
 
 
 static func _turns(n: int) -> String:

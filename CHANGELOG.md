@@ -2,6 +2,24 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.271 (Jan 1): What's coming next
+**The story log**
+- Crew records have a new first page, "Stories": every story that isn't over on one page, with its next step. "Ready now" waits for you and has the button that takes you there, "Coming up" says how many turns are left or how much friendship is missing ("Friendship: 12/20", with a bar), and "Later" says what has to happen first. The main story is on top with what's still open in its chapter.
+- The next stories are also on the comlink, under "Waiting for you", and on the holotable, under the goals when there's room. "Stories" there opens the page.
+- Nothing is given away: a chapter you haven't heard of has no title.
+
+**Stories come sooner**
+- Once his friendship is at 20, Rook can open up 13 turns after Anaxes is free (it was 47), and his night on the ridge follows about 8 turns later, whether you have been near Mimban or not.
+- Sergeant Hunker's story runs from turn 7 to turn 39 (it was 30 to 72), and the Emberwake turns up around turn 44 instead of 74. Her shields take 8 turns to mend instead of 15.
+- Soi, Minks, Vale and Chime have their talks earlier too. In the first 66 turns the longest wait between two things is 6 to 9 turns.
+- They don't all come at once: after a talk about himself a man waits 4 turns before the next, and new side stories begin at least 3 turns apart. Only a call about your missing men doesn't wait. That goes for older campaigns with a lot of stories open as well.
+
+**Friendship**
+- Every battle you win, in space, on the ground or aboard a ship, brings +1 friendship with everybody aboard, once a turn. The battle report shows it.
+- Minks tells you when something is on Rook's mind and Cider when it's Soi, if you don't know them well enough yet.
+- A locked story in the crew records says how friendship goes up.
+- A man in the medbay keeps his talk until he's back on his feet, and the records say so.
+
 ## v0.270 (Jan 1): The Admiral's briefing
 A new campaign shows how the rescue was planned. After the first look at the fleet you are in the Bastion's hangar, before the Mixoo-1 slips in among the convoy.
 - Admiral Jorgensen explains it at the holotable, with Commander Minks beside him. Lance Corporal Cider, Lieutenant Rook and Captain Uro get their orders, Soi and six more men of the 77th stand round the map. Then they board the gunship and it takes off.

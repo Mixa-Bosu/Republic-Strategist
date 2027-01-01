@@ -2553,7 +2553,27 @@ func _note_fight(place: String, won: bool) -> Dictionary:
 	if f.is_empty() or int(f.turn) != turn or String(f.place) != place or bool(f.won) != won:
 		f = {"turn": turn, "place": place, "won": won, "men": {}}
 		story.fight = f
+		if won:
+			_won_together()
 	return f
+
+
+## A win brings everybody aboard a little closer to you, once a turn.
+func _won_together() -> void:
+	if int(story.get("bond", -1)) == turn:
+		return
+	story.bond = turn
+	story.bond_new = true
+	for id in Cast.HUB + Cast.BUNK.keys():
+		if Cast.known(id) and not Cast.gone(id) and not Cast.away(id):
+			add_rel(id, 1)
+
+
+## Did a win this turn do that, and no report has said so yet? (Asking is
+## telling: the next one hears no.)
+func take_bond() -> bool:
+	var fresh: bool = story.erase("bond_new")
+	return fresh and int(story.get("bond", -1)) == turn
 
 
 ## That fight, while it's still fresh, or {}.
@@ -2824,8 +2844,8 @@ func add_rel(id: String, n: int) -> void:
 
 ## The next chapter of someone's storyline that is open now, or {}.
 func next_plot(id: String) -> Dictionary:
-	if Aboard.off(id):
-		return {}      # (on a world's defence: when he's back)
+	if Aboard.off(id) or cast_wounded(id):
+		return {}      # (on a world's defence, or in the medbay: when he's back)
 	for c in Talks.plot(id):
 		if story.get("done", {}).has(c.id):
 			continue
@@ -2833,10 +2853,20 @@ func next_plot(id: String) -> Dictionary:
 			return c   # (the dev menu wants it now)
 		if not SoFar.has(String(c.get("after", ""))):
 			continue   # not till that's happened
-		if turn >= int(c.turn) and rel(id) >= int(c.rel):
+		if turn >= plot_turn(id, c) and rel(id) >= int(c.rel):
 			return c
 		return {}
 	return {}
+
+
+## The turn this chapter of his can open: its own, and a few after the last one
+## he told you. (One without a turn follows what happens, whenever that is.)
+const PLOT_REST := 4
+
+func plot_turn(id: String, c: Dictionary) -> int:
+	if int(c.turn) == 0 or not (story.get("told_at", {}) as Dictionary).has(id):
+		return int(c.turn)
+	return maxi(int(c.turn), int(story.told_at[id]) + PLOT_REST)
 
 
 ## Something new to talk about? (shows the "!" on their message icon)
@@ -2861,6 +2891,9 @@ func finish_talk(talk_id: String) -> void:
 		story.checkin_at = _now() + float(Talks.CHECKIN.every)
 	else:
 		story.done[talk_id] = true
+		for id in Talks.PLOT:
+			if (Talks.PLOT[id] as Array).any(func(c): return c.id == talk_id):
+				(story.get_or_add("told_at", {}) as Dictionary)[id] = turn
 		Emberwake.told(talk_id)
 	queue_save()
 
@@ -3991,6 +4024,11 @@ func _saved_battles() -> Dictionary:
 	return out
 
 
+func _bond_line(b: Dictionary) -> void:
+	if space_results.has(b.key) and take_bond():
+		space_results[b.key].report.gains.append(BattleReport.FRIENDS)
+
+
 func space_battle_over(b: Dictionary, won: bool) -> void:
 	if b.get("test", false):
 		changed.emit()
@@ -4005,12 +4043,16 @@ func space_battle_over(b: Dictionary, won: bool) -> void:
 			_report("Pirates defeated. Salvage: +%d credits." % loot)
 			if space_results.has(b.key):
 				space_results[b.key].report.gains.push_front(["credit", "+%d credits from the wrecks" % loot])
+			_won_together()
+			_bond_line(b)
 		else:
 			_report("Defeat: pirates won in deep space")
 		changed.emit()
 		return
 	var pname: String = planets[b.pid].name
 	_note_fight(pname, won).space = true
+	if won:
+		_bond_line(b)
 	if b.kind == "relief":
 		_relief_over(b, won)
 		changed.emit()

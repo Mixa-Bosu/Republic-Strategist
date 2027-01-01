@@ -22,7 +22,7 @@ signal overheard(id: String, talk: Dictionary)   # you've walked in on two of th
 signal trooper_requested(uid: int)        # Halves or Dumpling in the bunk room: his record
 signal medic_talk_requested(t: Dictionary)  # the medic running the medbay after Cider
 signal hangar_requested     # the hangar deck's console: your ships
-signal story_requested
+signal story_requested(page: String)      ## a page of the crew records, "" = the last one you looked at
 signal space_requested(key: String)
 signal defence_requested(pid: String)
 signal ship_requested(id: int)
@@ -106,6 +106,7 @@ var _shuttle_in := false        # the attack shuttle stands on the hangar's pad 
 var _hud: HubHud                # everything on screen while you're on foot
 var _left: VBoxContainer        # the left side of the map: the checklist, your ships
 var _ships_pane: GlassPane
+var _soon: Array = []           # "Coming up" under the goals, the whole of it and in one line ([] = nothing is)
 var _ships_list: VBoxContainer
 var _ships_scroll: ScrollContainer
 var _ships_n: Label
@@ -2524,7 +2525,7 @@ func _interact() -> void:
 		"teams":
 			army_requested.emit()
 		"records":
-			story_requested.emit()
+			story_requested.emit("")
 		"craft":
 			swap_craft()
 		"cat:ladder", "cat:fighter", "cat:shop":
@@ -3400,9 +3401,9 @@ func _build_hud() -> void:
 			id = _room_with(who)
 		if id != "":
 			go_to_room(id, who))
-	_comlink.records.connect(func():
+	_comlink.records.connect(func(page: String):
 		_comlink.close()
-		story_requested.emit())
+		story_requested.emit(page))
 	_comlink.answer.connect(func(id: String):
 		_comlink.close()
 		answer_alert(id))
@@ -3900,10 +3901,20 @@ func _fit_panes() -> void:
 	if _ships_list == null or not is_inside_tree():
 		return
 	var high := _table_ui.size.y - 124.0        # the pane's own bottom edge at most: its disc goes under it
-	var top := _left.position.y + (_mission.get_combined_minimum_size().y + 12.0 if _mission.visible else 0.0)
-	_fit(_ships_pane, _ships_scroll, _ships_list, high - top)
+	# (With a long list of goals "Coming up" gets one line, or none: the ships
+	# need the room more.)
+	for most in [0, 1, 2]:
+		for i in _soon.size():
+			(_soon[i] as Control).visible = i == most
+		_fit(_ships_pane, _ships_scroll, _ships_list, high - _ships_top())
+		if _soon.is_empty() or not _ships_pane.visible or _ships_top() + _ships_pane.get_combined_minimum_size().y <= high + 18.0:
+			break
 	_fit(_side, _side_scroll, _army_list, high - _side.offset_top)
 	_side.offset_bottom = _side.offset_top + _side.get_combined_minimum_size().y
+
+
+func _ships_top() -> float:
+	return _left.position.y + (_mission.get_combined_minimum_size().y + 12.0 if _mission.visible else 0.0)
 
 
 func _fit(pane: Control, scroll: ScrollContainer, list: Control, room: float) -> void:
@@ -3920,20 +3931,51 @@ func _refresh_mission() -> void:
 	if visible and chip:
 		list = list + SideStories.objectives()   # Hunker's and Soi's side stories
 	var open := list.filter(func(o): return not o.done)
-	_mission.visible = not open.is_empty()
 	# (Only its heading while a ship is picked: her orders need the room.)
 	var brief := not selected_army.is_empty()
-	var sig := str(list) + str(brief)
+	var soon := StoryLog.coming() if visible and chip and not brief else []
+	_mission.visible = not open.is_empty() or not soon.is_empty()
+	var sig := str(list) + str(brief) + str(soon)
 	if sig == _mission_sig:
 		return
 	_mission_sig = sig
+	_soon = []
 	_hud.set_goals(list)
 	waits_on = String(open[0].text) if not open.is_empty() and open[0].has("wait") else ""
 	for c in _mission_box.get_children():
 		_mission_box.remove_child(c)
 		c.queue_free()
-	if open.is_empty():
-		return
+	if not open.is_empty():
+		_mission_rows(list, open, chip, brief)
+	if not soon.is_empty():
+		_mission_soon(soon)
+	Sfx.wire_buttons(_mission_box)
+	_fit_soon()
+
+
+## What opens next in the side stories, and the way to all of them.
+func _mission_soon(soon: Array) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	_mission_box.add_child(row)
+	var line := UITheme.label("Coming up: " + String(soon[0]).replace(":", ","), 14, UITheme.MUTED)
+	_mission_box.add_child(line)
+	_soon = [row, line]
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", -3)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(col)
+	for text in ["Coming up"] + soon:
+		col.add_child(UITheme.label(text, 14, UITheme.MUTED))
+	(col.get_child(0) as Label).add_theme_font_override("font", UITheme.font(600))
+	var b := UITheme.button("Stories", func(): story_requested.emit(CrewRecords.LOG))
+	b.name = "Stories"
+	b.focus_mode = Control.FOCUS_NONE
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(b)
+
+
+func _mission_rows(list: Array, open: Array, chip: bool, brief: bool) -> void:
 	var head := HBoxContainer.new()
 	_mission_box.add_child(head)
 	var name := ChipStory.title() if chip else Prologue.title()
@@ -3965,7 +4007,6 @@ func _refresh_mission() -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(b)
-	Sfx.wire_buttons(_mission_box)
 
 
 ## What a button on a checklist does: here, and on the crew records.

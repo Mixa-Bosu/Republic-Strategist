@@ -2,8 +2,10 @@ class_name Talks
 extends RefCounted
 ## What the story clones say. Each character has:
 ##   plot  - chapters of their own storyline, in order. A chapter opens once
-##           the war has run `turn` steps (6 an hour) and they like you at
-##           least `rel`. Finishing chapters fills their plotline %.
+##           the war has run `turn` steps (6 an hour; Anaxes is free on turn 1)
+##           and they like you at least `rel`, and never sooner than
+##           Game.PLOT_REST turns after his last one. Finishing chapters fills
+##           their plotline %.
 ##   ask   - lore questions you can ask any time ([question, [answer lines]]).
 ##   chat  - small talk, one entry picked at random when nothing else is up:
 ##           a line, or a list of lines he says one box after the other.
@@ -33,7 +35,7 @@ const PLOT := {
 			"fine": {"say": ["Right you are. War first.", "But I'll ask again in a few days, and I'll want a better answer."],
 				"opts": [["\"Noted, Commander.\"", "", 0]]},
 		}},
-		{"id": "minks_2", "title": "The men he lost", "turn": 36, "rel": 25, "after": "lost", "nodes": {
+		{"id": "minks_2", "title": "The men he lost", "turn": 10, "rel": 25, "after": "lost", "nodes": {
 			"start": {"say": ["Sorry, sir. Just going over the Bastion's crew lists.",
 				"I write a line for every one of them. Name, number, what he was good at. Someone ought to remember. I'm on line ninety.",
 				"Rook thinks it's a waste of time. Rook also reads every word of it when he thinks I'm not looking."],
@@ -43,7 +45,7 @@ const PLOT := {
 			"agree": {"say": ["No. It isn't.", "Thanks, sir. It helps to hear it from someone who isn't a clone."], "opts": [["\"Any time.\"", "", 1]]},
 			"ask": {"say": ["Easier? No.", "But it makes it right. That's worth more."], "opts": [["*Nod.", "", 1]]},
 		}},
-		{"id": "minks_3", "title": "What comes after", "turn": 144, "rel": 45, "nodes": {
+		{"id": "minks_3", "title": "What comes after", "turn": 56, "rel": 45, "nodes": {
 			"start": {"say": ["Can I ask you something odd, sir? What do you think happens to us, after?",
 				"The war ends one day. The Republic won't need half a million clones standing around.",
 				"I'd like to think my boys get somewhere quiet. A farm. A beach. Hunker wants a moustache shop, don't ask."],
@@ -66,7 +68,7 @@ const PLOT := {
 				"opts": [["\"Sure. Droids.\"", "", 3], ["\"It's relevant to me.\"", "push", 2]]},
 			"push": {"say": ["*A long silence.", "Nobody's asked me that since my squad.", "...I'll think about it. Sir."], "opts": [["*Leave it there.", "", 3]]},
 		}},
-		{"id": "rook_2", "title": "Eleven names", "turn": 48, "rel": 20, "after": "lost", "nodes": {
+		{"id": "rook_2", "title": "Eleven names", "turn": 13, "rel": 20, "after": "lost", "nodes": {
 			"start": {"say": ["Sir. Minks's list. He put my squad on it. All eleven.",
 				"I didn't ask him to. I don't know what to do with it.",
 				"This is stupid. Forget I said anything. Droid movements. I have the numbers here."],
@@ -78,7 +80,7 @@ const PLOT := {
 			"proud": {"say": ["...Don't.", "*But he doesn't leave."], "opts": [["*Stay quiet with him.", "", 3]]},
 			"numbers": {"say": ["Right. Good. Numbers.", "More of them than there were yesterday. Fewer than there'll be tomorrow. I'd hit them today."], "opts": [["\"Good work, Lieutenant.\"", "", 1]]},
 		}},
-		{"id": "rook_3", "title": "Nothing but this", "turn": 160, "rel": 45, "nodes": {
+		{"id": "rook_3", "title": "Nothing but this", "turn": 66, "rel": 45, "nodes": {
 			"start": {"say": ["Minks asked me what I'll do when the war's over. Everyone keeps asking.",
 				"I don't have an answer. I'm a weapon, sir. When they put the weapon away, what's it for?"],
 				"opts": [["\"You're more than a weapon.\"", "more", 8], ["\"You'll teach the next ones.\"", "teach", 6], ["\"Then let's not finish it yet.\"", "joke", -2]]},
@@ -124,7 +126,7 @@ const PLOT := {
 				"Get me a Kessar hyperdrive and I'll get you anywhere in the sector twenty percent faster. Twenty-five if I'm allowed to do the thing.", "You're not allowed to do the thing."],
 				"opts": [["\"What's the thing?\"", "", 2]]},
 		}},
-		{"id": "hunker_2", "title": "Grooming kit", "turn": 30, "rel": 20, "after": "outpost", "nodes": {
+		{"id": "hunker_2", "title": "Grooming kit", "turn": 7, "rel": 20, "after": "outpost", "nodes": {
 			"start": {"say": ["Sir, sir, sir. Look. Look what I found in the Anaxes market.",
 				"*He holds up a tiny, very expensive moustache comb.",
 				"Don't say anything. I know. I know! But a man can hope."],
@@ -136,7 +138,7 @@ const PLOT := {
 		# His own story: the days of the handlebar, the gun deck (its last line
 		# goes on into story/side/hunker_fire.txt: Emberwake.told), the bombing
 		# run, and the ship he can't forgive. Emberwake has the rest.
-		{"id": "hunker_days", "title": "The handlebar", "turn": 36, "rel": 20, "after": "outpost", "nodes": {
+		{"id": "hunker_days", "title": "The handlebar", "turn": 16, "rel": 20, "after": "outpost", "nodes": {
 			"start": {"say": ["You want to see something, sir? Promise not to laugh. No. Promise you will.",
 				"*He holds up a small dented tin. Moustache wax. It has been empty for a long time.*",
 				"Corporal Hunker, number four gun, port side battery. Twelve men, one very big cannon, and the finest handlebar in the fleet."],
@@ -153,7 +155,7 @@ const PLOT := {
 			"good": {"say": ["*He turns the tin over in his hand.*", "They were good for me, sir. Best crew I ever had."], "opts": [["\"What happened?\"", "later", 2], ["*Leave him the tin.", "", 3]]},
 			"later": {"say": ["That's a longer one. And I'm not funny in it."], "opts": [["\"Another time, then.\"", "", 3]]},
 		}},
-		{"id": "hunker_fire", "title": "Number four gun", "turn": 48, "rel": 22, "after": "outpost", "nodes": {
+		{"id": "hunker_fire", "title": "Number four gun", "turn": 24, "rel": 22, "after": "outpost", "nodes": {
 			"start": {"say": ["*There's no music in the cockpit today. Hunker doesn't look round.*",
 				"I tell people it was an engine fire, sir. Over Ryloth. I land on one engine and everybody claps. It's a good story.",
 				"It wasn't Ryloth. There weren't any engines."],
@@ -161,7 +163,7 @@ const PLOT := {
 			"have": {"say": ["I know, sir. That's why it's you."], "opts": [["*Sit down in the other seat.", "seat", 3]]},
 			"seat": {"say": ["That's Wick's chair.", "...No, stay there. He'd want you to hear this one."], "opts": [["\"I'm listening.\"", "", 3]]},
 		}},
-		{"id": "hunker_run", "title": "The bombing run", "turn": 60, "rel": 25, "after": "fire", "nodes": {
+		{"id": "hunker_run", "title": "The bombing run", "turn": 31, "rel": 25, "after": "fire", "nodes": {
 			"start": {"say": ["They split us up after the fire, sir. What was left of number four. Freight haulers, gunships, fighters. Anything small, anywhere far away.",
 				"Me and Wick drew a Y-wing. He read the manual. I read the good bits."],
 				"opts": [["\"You and Wick?\"", "wick", 4], ["\"What about the ship that hit you?\"", "ship", 4]]},
@@ -179,7 +181,7 @@ const PLOT := {
 				"So I started looking at the one we'd been standing in."], "opts": [["\"And?\"", "and", 2]]},
 			"and": {"say": ["And I wish I hadn't. Next time, sir. I need to find the paperwork."], "opts": [["\"Next time.\"", "", 3]]},
 		}},
-		{"id": "hunker_ship", "title": "The cursed ship", "turn": 72, "rel": 30, "after": "fire unfound", "nodes": {
+		{"id": "hunker_ship", "title": "The cursed ship", "turn": 39, "rel": 30, "after": "fire unfound", "nodes": {
 			"start": {"say": ["Shut the hatch, sir. This one isn't for the corridor.",
 				"Our Venator. She's cursed, sir. Her port shields went out before we were hit. Think about that. Before.",
 				"I heard it from a dock hand first. 'Oh, that one', he says. 'She blinks.' So I went digging."],
@@ -218,7 +220,7 @@ const PLOT := {
 			"good": {"say": ["Thank you, sir. If you need anything filed, cross-referenced or colour-coded, I'm here."], "opts": [["\"I'll keep that in mind.\"", "", 1]]},
 			"caf": {"say": ["By roast, sir. Then by origin. Then alphabetically.", "chime|Kill me."], "opts": [["*Laugh.", "", 2]]},
 		}},
-		{"id": "vale_2", "title": "Keeping Chime grounded", "turn": 40, "rel": 20, "nodes": {
+		{"id": "vale_2", "title": "Keeping Chime grounded", "turn": 21, "rel": 20, "nodes": {
 			"start": {"say": ["Sir, can I ask a favour? Chime keeps putting in transfer requests to the front.",
 				"He's the best signals man I've ever seen. Out there he's one more rifle. In here he saves whole squads.",
 				"Could you tell him? He listens to you."],
@@ -236,7 +238,7 @@ const PLOT := {
 			"field": {"say": ["Right? RIGHT? Vale, did you hear that?", "vale|I heard a commander being polite."], "opts": [["*Laugh.", "", 2]]},
 			"matters": {"say": ["...Huh. Nobody puts it like that.", "Okay. One more shift."], "opts": [["\"One more shift.\"", "", 2]]},
 		}},
-		{"id": "chime_2", "title": "The transfer request", "turn": 60, "rel": 20, "after": "outpost", "nodes": {
+		{"id": "chime_2", "title": "The transfer request", "turn": 34, "rel": 20, "after": "outpost", "nodes": {
 			"start": {"say": ["Sir, I put in another transfer. Front-line signals. I want to be where it counts.",
 				"Vale's got his face on. He thinks I'm going to get myself killed."],
 				"opts": [["\"You count most right here.\"", "stay", 6], ["\"I'll approve it.\"", "go", -3], ["\"Why do you want to go so badly?\"", "why", 4]]},
@@ -253,7 +255,7 @@ const PLOT := {
 			"show": {"say": ["*Through the lenses, the bolts on the far wall are close enough to count.", "Beautiful, eh? Range finder, thermal, droid recognition. Saved my squad more times than I can count."],
 				"opts": [["\"Impressive.\"", "", 2]]},
 		}},
-		{"id": "tessek_2", "title": "What he saw", "turn": 50, "rel": 20, "nodes": {
+		{"id": "tessek_2", "title": "What he saw", "turn": 5, "rel": 20, "nodes": {
 			"start": {"say": ["Sir. When I spot for a fight, I see everything. Including the ones we don't save.",
 				"Most days that's fine. Some days it isn't."],
 				"opts": [["\"Talk to Cider. Or me.\"", "talk", 6], ["\"You did your job.\"", "job", 3]]},

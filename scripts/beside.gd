@@ -204,8 +204,9 @@ static func _time(reg: String, into: int) -> bool:
 ## With the war's clock and after every war step (SideStories.tick). into: how
 ## many turns the hunt has been on.
 static func tick(into: int) -> void:
-	if into >= INTRO_AFTER and String(Game.sides.get("intro", "")) == "" and not Pods.used():
+	if into >= INTRO_AFTER and String(Game.sides.get("intro", "")) == "" and not Pods.used() and SideStories.queue() == 0:
 		Game.sides.intro = "ask"
+		SideStories.called()
 		Game._log("Captain Uro knows men in most of the regiments out here. He'd like a word, sir.", "uro_ask", {})
 		Game.changed.emit()
 	var waiting := 0
@@ -232,12 +233,12 @@ static func tick(into: int) -> void:
 					continue
 				# (Nor do they wait behind the others' calls.)
 				if not f.has("pod"):
-					if waiting >= OPEN or Game.turn < int(Game.sides.get("next_call", 0)):
+					if waiting >= OPEN or SideStories.queue() > 0:
 						continue
 					waiting += 1
 				elif Envoy.away(String(f.who)):
 					continue      # (Chime has to be aboard to hear them)
-				Game.sides.next_call = Game.turn + GAP
+				SideStories.called(GAP)
 				SideStories._set_step(s, "ask", false)
 				Game._log(_named(reg, "wants"), "%s_ask" % String(f.get("key", reg)), {})
 			"relief":

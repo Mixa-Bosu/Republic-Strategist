@@ -7,7 +7,7 @@ extends RefCounted
 ## Each one is a scene, and a class is open the moment it has played
 ## (Handbooks.OTHERS): you know the trade yourself, so you teach it yourself.
 ##   guard     right after Cider's full scan: the scanner stirred it up
-##   shields   TEST_AFTER turns into the patrols Cider wants to try a small
+##   shields   TEST_AFTER turns into the hunt Cider wants to try a small
 ##             current beside the chip (talk to Cider: "!chip_test")
 ## One file per memory. More of them: a line here, a story file, and its class
 ## in OTHERS.
@@ -18,7 +18,7 @@ const LIST := {
 	"guard": {"story": "res://story/chip/memory_guard.txt", "opens": "mp"},
 	"shields": {"story": "res://story/chip/memory_shields.txt", "opens": "riot"},
 }
-const TEST_AFTER := 6
+const TEST_AFTER := 3
 
 
 static func _s() -> Dictionary:
@@ -48,6 +48,7 @@ static func after_scan() -> void:
 static func tick() -> void:
 	if ChipStory.step() in ["hunt", "lead"] and had("guard") and not _s().has("test_at"):
 		_s().test_at = Game.turn + TEST_AFTER
+		SideStories.called(TEST_AFTER + SideStories.APART)
 
 
 ## Does Cider want to try something?

@@ -8,7 +8,7 @@ extends Control
 
 signal go(room: String, who: String)          ## room "" = wherever he is
 signal answer(id: String)
-signal records
+signal records(page: String)                  ## a page of the crew records (CrewRecords.open)
 
 const NAMES := {"cockpit": "Cockpit", "bunks": "Bunks", "medbay": "Medbay", "lockers": "Lockers", "war": "War room",
 	"reactor": "Reactor room", "range": "Firing range", "brig": "Brig", "hangar": "Hangar", "mess": "Mess hall", "hall": "Corridor"}
@@ -30,7 +30,7 @@ var map: DeckMap
 var _stage: Control
 var _rows: VBoxContainer
 var _total: PanelContainer
-var _records: Button
+var _soon: VBoxContainer
 var _needs: Array = []       # what's in the list, in its order
 var _pick := 0               # the line Enter is for
 var _sig := ""
@@ -70,12 +70,12 @@ func _ready() -> void:
 	_words("Comlink", 34, Vector2(44, 26), true)
 	_build_list()
 	# Under the ship: the crew records, from wherever you are.
-	_records = UITheme.icon_button("person", "Crew records", func(): records.emit(), 20)
-	_records.name = "Records"
-	_records.position = Vector2(44, 662)
-	_records.custom_minimum_size.y = 42
-	_records.set_meta("help", "Everyone's story, and a tip for what's next")
-	_stage.add_child(_records)
+	var all := UITheme.icon_button("person", "Crew records", func(): records.emit(CrewRecords.CREW), 20)
+	all.name = "Records"
+	all.position = Vector2(44, 662)
+	all.custom_minimum_size.y = 42
+	all.set_meta("help", "Everyone's story, and a tip for what's next")
+	_stage.add_child(all)
 	var shut := UITheme.key_button("Tab", "Close", close)
 	shut.name = "Close"
 	_stage.add_child(shut)
@@ -114,6 +114,36 @@ func _build_list() -> void:
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_rows.add_theme_constant_override("separation", 9)
 	UITheme.scroll_into(roll, _rows)
+	_soon = VBoxContainer.new()
+	_soon.add_theme_constant_override("separation", 1)
+	col.add_child(_soon)
+
+
+## Under what waits: the next things to open by themselves, and the way to the
+## whole story log (StoryLog).
+func _fill_soon() -> void:
+	for c in _soon.get_children():
+		_soon.remove_child(c)
+		c.queue_free()
+	var lines := StoryLog.coming(3) if not Prologue.active() else []
+	_soon.visible = not lines.is_empty()
+	if lines.is_empty():
+		return
+	_soon.add_child(UITheme.rule(Color(UITheme.BLUE, 0.35), 1.0))
+	var row := HBoxContainer.new()
+	row.custom_minimum_size.y = 50
+	_soon.add_child(row)
+	var t := UITheme.title("Coming up", 17)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(t)
+	var b := UITheme.icon_button("list", "Stories", func(): records.emit(CrewRecords.LOG), 18)
+	b.name = "Stories"
+	b.focus_mode = Control.FOCUS_NONE
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.set_meta("help", "Every story and its next step")
+	row.add_child(b)
+	for l in lines:
+		_soon.add_child(UITheme.label(l, 15, UITheme.MUTED))
 
 
 ## rooms: id -> {sub, open: bool, here: bool, count: how many alerts}.
@@ -123,6 +153,7 @@ func open(rooms: Dictionary, alerts: Array, shut := false) -> void:
 	_pick = 0
 	_wait = 0.0
 	show()
+	_fill_soon()
 	map.build(ship.call())
 	refresh(rooms, alerts, shut)
 	map.unfold()

@@ -17,6 +17,14 @@ extends RefCounted
 
 const LINK_TURNS := 8          # the 496th send intel this often
 const LINK_INTEL := 25         # ... this much on one Separatist world
+const APART := 3               # turns between two things that somebody comes to you about
+## Whose story can only wait for you to get to know him, and who notices:
+## friendship it takes, turns into the hunt, who says it, what he says, and
+## what he adds once the mess is open.
+const WORDS := {
+	"rook": [Cast.STORY_REL, 14, "minks", "Sir, a word about Rook. Something's on his mind and he won't tell me what.\nTalk to him now and then. He'll grumble. That's how you know it's working.", "He's in the mess most evenings. Pull up a chair."],
+	"tessek": [Cast.MISSION_REL, 10, "pike", "Sir, it's Cider. Soi isn't sleeping, and it's nothing I can treat.\nI think he'd tell you, if he knew you a bit better.", "He eats late. Sit with him, if you've got the time."],
+}
 
 
 static func state() -> Dictionary:
@@ -36,6 +44,17 @@ static func _open() -> bool:
 
 # ================================================================ timing
 
+## Turns until somebody else may come to you with something new (0 = now). They
+## take turns, so two stories never begin in the same breath.
+static func queue() -> int:
+	return maxi(0, int(Game.sides.get("next_call", 0)) - Game.turn)
+
+
+## Somebody has: the next one waits this many turns.
+static func called(turns := APART) -> void:
+	Game.sides.next_call = maxi(int(Game.sides.get("next_call", 0)), Game.turn + turns)
+
+
 ## With the war's clock and after every war step.
 static func tick() -> void:
 	Wings.tick()          # your own fighter doesn't wait for the hunt
@@ -50,10 +69,27 @@ static func tick() -> void:
 	Soi.tick(into)
 	Beside.tick(into)
 	Ridge.tick()
+	_word(into)
 	# The 496th's link: intel now and then.
 	if Soi.linked() and Game.turn >= int(soi().get("next_intel", 0)):
 		soi().next_intel = Game.turn + LINK_TURNS
 		_link_intel()
+
+
+## Somebody tells you, once, whose story waits for nothing but you.
+static func _word(into: int) -> void:
+	var said: Dictionary = Game.sides.get_or_add("word", {})
+	for id in WORDS:
+		var w: Array = WORDS[id]
+		var begun := Ridge.step() != "" if id == "rook" else Soi.step() != "" or String(Soi.state().get("ask", "")) != ""
+		if said.has(id) or begun or Cast.close_enough(id, w[0]):
+			continue
+		if into < int(w[1]) or queue() > 0 or [id, w[2]].any(func(m): return Cast.gone(m) or Cast.away(m) or Game.cast_wounded(m)):
+			continue
+		said[id] = Game.turn
+		called()
+		Game.speak.emit(String(w[2]), String(w[3]) + ("\n" + String(w[4]) if Works.open("mess") else ""), "on the comm")
+		return
 
 
 static func _set_step(s: Dictionary, what: String, due: bool) -> void:

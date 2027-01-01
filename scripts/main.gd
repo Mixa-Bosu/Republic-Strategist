@@ -321,7 +321,7 @@ func _ready() -> void:
 	_ui.add_child(story_view)
 	story_view.where_is = room.room_with
 	story_view.blocked = func() -> bool: return dialogue.visible or (_help != null and _help.visible)
-	room.story_requested.connect(func(): story_view.open())
+	room.story_requested.connect(func(page: String): story_view.open(page))
 	story_view.go_requested.connect(func(where: String, id: String):
 		story_view.close()
 		room.go_to_room(where, id))
