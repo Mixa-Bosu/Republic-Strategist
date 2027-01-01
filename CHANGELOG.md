@@ -2,6 +2,21 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.280 (Jan 2): A real Venator in the opening
+**The Bastion**
+- The ship you're brought to is a Venator inside now: grey plates with the tall light slots, black floors that shine, dark ceilings with pipes, eight-sided frames between the sections and heavy gates at the ends. Deck nine, the signals room and the pod bay are built from the same parts.
+- Her hangar is too, two storeys high with a gallery for the controllers.
+- No more bare dead ends in the evacuation. The junction's west arm has come down and burns, the east one ends at a shut gate.
+- The story log's picture of her is a new one.
+
+**Super battle droids**
+- They stand up straight, with their arms at their sides, and walk from the hips. They were bent over with their arms folded, as if they held a rifle.
+- They fire with whichever arm is on the target's side. The one with the launcher keeps to his right.
+- In the fight for your pod the big one walks in at his own pace without sliding, and the glass from the door no longer lies where somebody stands.
+
+**The outpost on Anaxes**
+- The droids' computer core is a whole room: a column of memory plates from floor to roof, desks, a chart of the canyon, racks, and three charging stands with two droids still folded up in them. Sand has blown in at the door. It was a bare box with two screens.
+
 ## v0.279 (Jan 2): Somebody lives on this ship
 **Windows**
 - The windows show where you really are. At Christophsis the blue planet with its ring hangs outside the command room, the cockpit and the hangar, and every other world looks like itself too, with its own sky and a moon. At a station you see the station. It was the same green planet nearly everywhere, and the cockpit showed none at all.

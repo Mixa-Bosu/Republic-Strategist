@@ -36,7 +36,7 @@ var _droid_t := -1.0
 var _down: Node3D
 var _fx := BattleFx.new()
 var _reel := 0.0
-var _core: OmniLight3D
+var _inside: OutpostCore           # the computer core
 var _hatch_smoke: CPUParticles3D
 var _lid: Node3D
 var _load: Node3D                  # the crate he pushes, and he himself
@@ -53,7 +53,7 @@ func land(x: float, z: float) -> float:
 
 ## The command post has a floor of its own, and a sill.
 func _floor(p: Vector2) -> float:
-	return maxf(lie(p.x, p.y), 0.065 if p.x > -1.6 and p.x < 3.42 and p.y < -5.05 and p.y > -10.0 else 0.0)
+	return maxf(lie(p.x, p.y), 0.065 if p.x > -0.05 and p.x < 2.05 and p.y < -5.05 and p.y > -6.4 or OutpostCore.inside(p) else 0.0)
 
 
 func build(args: Array) -> void:
@@ -150,26 +150,9 @@ func _core_house() -> void:
 	k.box(trim, Vector3(DOOR.x, HIGH + 0.02, DOOR.y + 0.75), Vector3(2.5, 0.08, 1.2), 0.9, Basis(Vector3.RIGHT, deg_to_rad(8.0)))
 	for s in [-1.0, 1.0]:
 		k.pipe(dark, Vector3(DOOR.x + s * 1.1, HIGH - 0.55, DOOR.y + 0.3), Vector3(DOOR.x + s * 1.1, HIGH - 0.06, DOOR.y + 1.2), 0.035)
-	# What you see of the inside: a floor, a back wall of their machines.
-	k.box(plate, Vector3(DOOR.x, 0.02, -7.9), Vector3(5.0, 0.08, 4.2))
-	k.box(trim, Vector3(DOOR.x, 0.03, DOOR.y + 0.45), Vector3(2.0, 0.08, 0.9), 0.9)
-	k.box(dark, Vector3(DOOR.x, 1.4, -10.0), Vector3(5.0, 2.8, 0.1))
-	k.box(dark, Vector3(DOOR.x - 2.45, 1.4, -8.0), Vector3(0.1, 2.8, 4.2))
-	k.box(dark, Vector3(DOOR.x + 2.45, 1.4, -8.0), Vector3(0.1, 2.8, 4.2))
 	k.commit(self)
-	for i in 3:
-		var t := ShipKit.prop(self, "servers", ["ServerA", "ServerB"][i % 2], Vector3(DOOR.x - 1.5 + i * 1.3, 0.05, -9.5), 0.0, Color("8a7a68"))
-		if t != null and i == 1:
-			t.position.z += 0.1
-	for i in 2:
-		var s := MeshInstance3D.new()
-		var q := QuadMesh.new()
-		q.size = Vector2(0.95, 0.5)
-		s.mesh = q
-		s.material_override = CineKit.shader_mat(SCREEN, {"col": Vector3(0.3, 0.8, 1.0) if i == 0 else Vector3(1.0, 0.55, 0.2), "seed": i * 3.0})
-		s.position = Vector3(DOOR.x - 0.75 + i * 1.3, 1.75, -9.05)
-		add_child(s)
-	_core = ShipKit.lamp(self, Vector3(DOOR.x, 1.9, -8.2), Color("6fc4ff"), 2.6, 4.6, false)
+	_inside = OutpostCore.new(self, _quiet)
+	_inside.build()
 	# Up on the roof.
 	var top := HIGH + 0.14
 	for e in [["ducts/Cooler", -3.6, -7.4, 0.0, 1.2], ["ducts/Intake", -1.4, -8.4, 90.0, 1.0], ["ducts/DuctLong", 3.4, -8.0, 0.0, 0.9]]:
@@ -515,8 +498,8 @@ func _drop() -> void:
 func tick(delta: float) -> void:
 	super(delta)
 	_pushing(delta)
-	if _core != null:
-		_core.light_energy = 2.6 + 0.35 * sin(t * 5.1) + 0.2 * sin(t * 13.7)
+	if _inside != null:
+		_inside.light.light_energy = 2.2 + 0.25 * sin(t * 2.1) + 0.12 * sin(t * 7.7)
 	if _droid != null and _droid.visible:
 		_droid_t += delta
 		# (its gyros are shot: it catches itself, and tips again)

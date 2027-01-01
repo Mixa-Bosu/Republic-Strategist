@@ -23,7 +23,7 @@ const ORDER := ["minks", "uro", "rook", "hunker", "tessek", "pike", "vale", "chi
 ## The main story, chapter by chapter: its picture and the steps it covers
 ## (Prologue's, then ChipStory's). pics: steps with a picture of their own.
 const MAIN := [
-	{"title": "Aboard the Bastion", "pic": "bastion_corridor.jpg", "steps": ["rescue", "setup", "sabotage"]},
+	{"title": "Aboard the Bastion", "pic": "bastion_gate.jpg", "steps": ["rescue", "setup", "sabotage"]},
 	{"title": "Boots on Anaxes", "pic": "anaxes_outpost.jpg",
 		"steps": ["outpost", "foothold", "runner", "skies", "space", "board", "noticed", "dig_in", "defend", "free"],
 		"pics": {"skies": "anaxes_orbit.jpg", "space": "anaxes_orbit.jpg", "board": "anaxes_orbit.jpg",

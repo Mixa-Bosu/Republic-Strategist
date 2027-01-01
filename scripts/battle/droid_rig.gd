@@ -389,6 +389,11 @@ func has_clip(clip: String) -> bool:
 func barrel(to_rig: Transform3D) -> Array:
 	if _hand_r == -1 or _hand_l == -1:
 		return [Vector3(0, 1.4, 0), Vector3(0, 0, 1)]
+	if kind == "b2":
+		# (it has no rifle to go by: its chest goes round to the front, and its arm up)
+		var l := to_rig * _sk.get_bone_global_pose(_arm_l[0]).origin
+		var r := to_rig * _sk.get_bone_global_pose(_arm_r[0]).origin
+		return [r, Vector3(r.z - l.z, 0.0, l.x - r.x).normalized()]
 	var gp := to_rig * _sk.get_bone_global_pose(_hand_r).origin
 	var way := to_rig * _sk.get_bone_global_pose(_hand_l).origin - gp
 	return [gp, way.normalized() if way.length() > 0.05 else Vector3(0, 0, 1)]
@@ -403,12 +408,15 @@ func hold_weapon(layer: BodyLayer, w: float, aim: Vector3) -> void:
 	var k := layer.kicked()
 	if _gun == null:
 		if w > 0.001:
-			var sh := to_rig * _sk.get_bone_global_pose(_arm_r[0]).origin
-			var el := to_rig * _sk.get_bone_global_pose(_arm_r[1]).origin
-			var ha := to_rig * _sk.get_bone_global_pose(_hand_r).origin
-			var reach := sh.distance_to(el) + el.distance_to(ha)
-			var out := sh + (aim + Vector3(0, 0.1 * k, 0)).normalized() * reach * (0.97 - 0.1 * k)
-			BodyLayer.arm_to(_sk, _arm_r[0], _arm_r[1], _hand_r, to_rig.affine_inverse() * ha.lerp(out, w), false)
+			if _has_two():
+				# (whichever arm the mark is on the side of)
+				_lefty = move_toward(_lefty, 1.0 if aim.x > (0.12 if _lefty > 0.5 else 0.42) else 0.0, get_process_delta_time() * 2.6)
+			for e in [[_arm_r, _hand_r, 1.0 - _lefty], [_arm_l, _hand_l, _lefty]]:
+				var by := w * smoothstep(0.0, 1.0, float(e[2]))
+				if by > 0.001:
+					_points(to_rig, e[0], e[1], aim, by, k)
+		elif _lefty > 0.0:
+			_lefty = 0.0
 		return
 	if not _gun.visible:
 		return
@@ -448,6 +456,22 @@ func hold_weapon(layer: BodyLayer, w: float, aim: Vector3) -> void:
 	_grasp(to_rig, _arm_l, _hand_l, g * E5_FORE, Basis(gb.x * 0.72 - gb.z * 0.66 + gb.y * 0.10, -gb.y, Vector3.ZERO), "L", [[42.0, 100.0, 165.0], [42.0, 100.0, 165.0]])
 	for i: int in had:
 		_sk.set_bone_pose_rotation(i, _sk.get_bone_pose_rotation(i).slerp(had[i], free))
+
+
+## A B2 has blasters in both its arms (a rocket in one of them: RocketRig).
+var _lefty := 0.0                         # 1: it's the left one it points
+func _has_two() -> bool:
+	return true
+
+
+## An arm straight out at what it aims at.
+func _points(to_rig: Transform3D, arm: Array, hand: int, aim: Vector3, w: float, k: float) -> void:
+	var sh := to_rig * _sk.get_bone_global_pose(arm[0]).origin
+	var el := to_rig * _sk.get_bone_global_pose(arm[1]).origin
+	var ha := to_rig * _sk.get_bone_global_pose(hand).origin
+	var reach := sh.distance_to(el) + el.distance_to(ha)
+	var out := sh + (aim + Vector3(0, 0.1 * k, 0)).normalized() * reach * (0.97 - 0.1 * k)
+	BodyLayer.arm_to(_sk, arm[0], arm[1], hand, to_rig.affine_inverse() * ha.lerp(out, w), false)
 
 
 ## Where the butt sits, from its shoulder joint: a touch in, down and forward.
@@ -536,7 +560,7 @@ func muzzle() -> Vector3:
 	if _gun != null and _gun.is_inside_tree():
 		return _gun.global_transform * gun_tip
 	if _sk != null and _hand_r != -1:
-		return _sk.global_transform * _sk.get_bone_global_pose(_hand_r).origin
+		return _sk.global_transform * _sk.get_bone_global_pose(_hand_l if _lefty > 0.5 else _hand_r).origin
 	return global_transform * Vector3(-0.2, 1.3, 0.5)
 
 

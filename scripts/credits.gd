@@ -130,6 +130,7 @@ const SECTIONS := [
 			["V-wing", "Republic V-wing Starfighter", "https://skfb.ly/oIEI7", BY4],
 		]},
 		{"who": "ForkyForklift", "url": SK + "ForkyForklift", "works": [["Venator", "Venator Class Star Destroyer", "https://skfb.ly/6VUKX", BY4]]},
+		{"who": "ShineyFX", "url": SK + "ShineyFX", "works": [["The Venator's corridors and hangar", "Star Wars: The Clone Wars: Venator Prefab", SKM + "star-wars-the-clone-wars-venator-prefab-8a1e1760391c4ac6a50373c2bf5efa2e", BY4]]},
 		{"who": "iedalton", "url": SK + "iedalton", "works": [["Mixoo-1", "Star Wars Republic Frigate", "https://skfb.ly/6RNL6", BY4]]},
 		{"who": "smithson17", "url": SK + "smithson17", "works": [["LAAT/i", "Star Wars LAAT/i Gunship", "https://skfb.ly/oZKTN", BY4]]},
 		{"who": "bruhepic925", "url": SK + "bruhepic925", "works": [["The droid gunship over Mimban", "droid gun ship", SKM + "droid-gun-ship-7e886194ea944964bc7df5b0dfe78ca8", BY4]]},

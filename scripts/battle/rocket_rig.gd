@@ -43,6 +43,10 @@ func _build_rigged(_kind: String, commander: bool, _variant: String) -> bool:
 	return true
 
 
+func _has_two() -> bool:
+	return false
+
+
 func hold_weapon(layer: BodyLayer, w: float, aim: Vector3) -> void:
 	super(layer, w * (1.0 - _up), aim)
 	if _dying or _hand_l == -1:

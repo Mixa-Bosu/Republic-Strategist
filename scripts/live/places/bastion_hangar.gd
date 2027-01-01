@@ -1,10 +1,9 @@
-extends LiveSet
+extends VenatorSet
 ## The Bastion's big hangar, for the story's live scenes: where the rescued
 ## General comes down the Mixoo-1's ramp (story/chip/opening.txt), and what
 ## the last of them run through when the ship dies (story/chip/sabotage.txt).
-## It is the drawn hangar (assets/vn/backgrounds/bastion_hangar.jpg), built:
-## the hallway kit's big room twice over, gunships down the sides, a lit mouth
-## onto space. The Mixoo-1 lies in the dock along its right side, close enough
+## Dark plate two storeys high with tall slots of light in it, gunships down the
+## sides, a shining deck and a lit mouth onto space. The Mixoo-1 lies in the dock along its right side, close enough
 ## that only her flank fits in the picture, and her ramp comes down on the deck
 ## near the door to the ship's corridors: everything happens in that corner.
 ##
@@ -25,10 +24,10 @@ extends LiveSet
 ##
 ## The back wall is z 0, the mouth is at -z, the dock at +x.
 
-const KH := 2.0                          # the kit's scale in here
-const A_Z := -3.42 * KH                  # the two halves of the hall
-const B_Z := A_Z - 22.0 * KH
-const FAR := B_Z - 19.5 * KH             # the inside of the wall with the mouth in it
+const FAR := -89.84                      # the inside of the wall with the mouth in it
+const SIDE := 21.75                      # from the middle to the walls
+const TWICE := 2.02                      # how much bigger the wall's parts are in here
+const STOREY := 3.372 * TWICE            # and how high one of them stands
 const EDGE := 21.7                       # where the deck ends and the dock begins
 const RIBS := [-10.0, -21.5, -33.0, -44.7, -56.0, -67.5, -79.0]
 const GATE := Vector3(25.3, 1.5, -27.3)  # the sill of her hatch, the ramp's hinge
@@ -181,6 +180,7 @@ func build(args: Array) -> void:
 		_busy()
 	_plan()
 	_cameras()
+	laid()
 	floor_at = _floor
 	start = "in"
 	light_up(day, red)
@@ -188,62 +188,6 @@ func build(args: Array) -> void:
 
 
 # ---------------------------------------------------------------- big meshes
-
-## A mesh cut into cells of so many metres, so that no lamp has to light all
-## of it: at most eight reach one mesh.
-static func _cells(mesh: Mesh, size: Vector3) -> Array:
-	var tools := {}
-	for s in mesh.get_surface_count():
-		var a := mesh.surface_get_arrays(s)
-		var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-		var ns: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
-		var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
-		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(vs.size()))
-		var lamps_: bool = a[Mesh.ARRAY_TEX_UV2] != null and a[Mesh.ARRAY_COLOR] != null       # (LampKit's glass)
-		for i in range(0, idx.size(), 3):
-			var mid := (vs[idx[i]] + vs[idx[i + 1]] + vs[idx[i + 2]]) / 3.0
-			var key := Vector4i(roundi(mid.x / size.x), roundi(mid.y / size.y), floori(mid.z / size.z), s)
-			if not tools.has(key):
-				tools[key] = SurfaceTool.new()
-				tools[key].begin(Mesh.PRIMITIVE_TRIANGLES)
-			var st: SurfaceTool = tools[key]
-			for k in 3:
-				var v := idx[i + k]
-				st.set_normal(ns[v])
-				st.set_uv(uv[v])
-				if lamps_:
-					st.set_uv2(a[Mesh.ARRAY_TEX_UV2][v])
-					st.set_color(a[Mesh.ARRAY_COLOR][v])
-				st.add_vertex(vs[v])
-	var out := {}
-	for key: Vector4i in tools:
-		var at := Vector3i(key.x, key.y, key.z)
-		if not out.has(at):
-			out[at] = ArrayMesh.new()
-		(tools[key] as SurfaceTool).index()
-		(tools[key] as SurfaceTool).commit(out[at])
-		(out[at] as ArrayMesh).surface_set_material((out[at] as ArrayMesh).get_surface_count() - 1, mesh.surface_get_material(key.w))
-	return out.values()
-
-
-## Half the hall: the kit's big room, without its floor and without `holes`
-## (in the kit's own units).
-func _room(called: String, z: float, holes: Array) -> void:
-	if not _kept.has(called):
-		ShipDeck._load_kit()
-		var whole := [AABB(Vector3(-10.75, -1, -21), Vector3(21.5, 1.02, 27))]
-		_kept[called] = _cells(_kit_lit(ShipDeck._pierced(_kit_worn("Room_Big_Square"), whole + holes)), Vector3(8.0, 100.0, 6.0))
-	for mesh: ArrayMesh in _kept[called]:
-		var n := MeshInstance3D.new()
-		n.mesh = mesh
-		for i in mesh.get_surface_count():
-			var m := mesh.surface_get_material(i) as BaseMaterial3D
-			n.set_surface_override_material(i, panes[0] if m.emission_enabled else _kit_paint(m, Color("8795a5")))
-		n.scale = Vector3.ONE * KH
-		n.position = Vector3(0, -0.04, z)
-		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(n)
-
 
 ## A lamp of the grid's, in the heap with the rest: `out`, the way it looks.
 ## Long ones come in lengths of `each` metres.
@@ -273,24 +217,98 @@ func _bar_post(at: Vector3, out: Vector3, high: float, bar: float, group := 0) -
 # ---------------------------------------------------------------- the hall
 
 static func _steel_grey() -> ShaderMaterial:
-	return worn(Color("4f5b67"), 3.4, 0.5, 0.52, 0.3, 0.12)
+	return worn(Color("393b42"), 3.4, 0.5, 0.48, 0.3, 0.12)
 
 
 static func _dark() -> ShaderMaterial:
-	return worn(Color("2e363d"), 2.4, 0.55, 0.52, 0.25, 0.2)
+	return worn(Color("222327"), 2.4, 0.55, 0.5, 0.25, 0.2)
 
 
 func _hall() -> void:
-	# (the wall between the halves is gone, and the right side is open to the dock)
-	var z0 := (RIBS[0] - A_Z) / KH
-	var z1 := (RIBS[4] - B_Z) / KH
-	# (and the foot of that wall with it, which comes further into the room)
-	_room("bastion_hall_a", A_Z, [AABB(Vector3(-20, -2, -22), Vector3(40, 14, 3.1)), AABB(Vector3(-9.4, -2, -19.2), Vector3(18.8, 5, 1.8)),
-			AABB(Vector3(8.6, -2, -22), Vector3(9, 8.2, 22.0 + z0)),
-			AABB(Vector3((DOOR - 2.9) / KH, -2, 2.0), Vector3(5.8 / KH, 2.0 + 4.7 / KH, 6))])
-	_room("bastion_hall_b", B_Z, [AABB(Vector3(-20, -2, 3.05), Vector3(40, 14, 4)), AABB(Vector3(-9.4, -2, 1.5), Vector3(18.8, 5, 1.8)),
-			AABB(Vector3(8.6, -2, z1), Vector3(9, 8.2, 12)),
-			AABB(Vector3(-MOUTH.x / KH, -2, -22), Vector3(MOUTH.x * 2.0 / KH, 2.0 + MOUTH.y / KH, 5))])
+	var up := Vector3(0, STOREY, 0)
+	# to port: a bay between two ribs at a time
+	var lines := [0.0] + RIBS + [FAR]
+	for i in lines.size() - 1:
+		var a := Vector3(-SIDE, 0, lines[i])
+		var b := Vector3(-SIDE, 0, lines[i + 1])
+		wall(a, b, ["lvppsl", "svlplv", "plvpls"][i % 3], "port%d" % i, i, TWICE)
+		wall(a + up, b + up, "splvps" if i % 2 == 0 else "pslpsv", "port%d" % i, i, TWICE)
+		# to starboard only where the dock isn't
+		if i == 0 or i > 4:
+			a.x = SIDE
+			b.x = SIDE
+			wall(b, a, "lvpslp", "star%d" % i, i, TWICE)
+			wall(b + up, a + up, "spvlps", "star%d" % i, i, TWICE)
+	# the wall with the door in it, and the one with the mouth in it
+	var back := 0.08
+	for e in [[SIDE, 15.9, 0.0, "lpv"], [8.1, 4.15, 0.0, "pl"], [-4.15, -SIDE, 0.0, "pvlpslvpl"], [SIDE, 4.15, STOREY, "lpslvlspl"], [-4.15, -SIDE, STOREY, "pvplvlpvl"]]:
+		wall(Vector3(e[0], e[2], back), Vector3(e[1], e[2], back), e[3], "back_r" if float(e[0]) > 0.0 else "back_l", 1, TWICE)
+	for y in [0.0, STOREY]:
+		for s: float in [-1.0, 1.0]:
+			var a := Vector3(minf(s * SIDE, s * (MOUTH.x + 1.2)), y, FAR)
+			wall(a, Vector3(a.x + SIDE - MOUTH.x - 1.2, y, FAR), "slv", "fore", 0, TWICE)
+	# over them a dark band, and beams right across: a corridor's roof, much bigger
+	var dark := _dark()
+	for i in lines.size() - 1:
+		var m: float = (float(lines[i]) + float(lines[i + 1])) / 2.0
+		var long: float = float(lines[i]) - float(lines[i + 1])
+		lump([[Vector3(0.7, 3.2, long), Vector3(-SIDE, STOREY * 2.0 + 1.6, m)], [Vector3(0.7, 3.2, long), Vector3(SIDE, STOREY * 2.0 + 1.6, m)]], dark, null, false)
+		var k := 3.96
+		for j in 3:
+			for s: float in [-1.0, 1.0]:
+				lay("Roof", Transform3D(Basis(Vector3(0, 0, -long / 3.0 / U), Vector3.UP * k, Vector3(-1, 0, 0) * k), Vector3(s * HALF * k, 15.3 - 3.36 * k, float(lines[i]) - long * (j + 0.5) / 3.0)), "over%d" % i, 0, true)
+	lump([[Vector3(SIDE * 2.0, 3.2, 0.6), Vector3(0, STOREY * 2.0 + 1.6, 0.3)], [Vector3(SIDE * 2.0, 3.4, 0.6), Vector3(0, STOREY * 2.0 + 1.5, FAR - 0.3)]], dark, null, false)
+	box(Vector3(SIDE * 2.0, 0.2, -FAR), Vector3(0, 16.6, FAR / 2.0), Models.mat(Color("08090b"), 0.0, 1.0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_gallery()
+
+
+## The flight controllers' windows, over the deck in the back wall.
+func _gallery() -> void:
+	var at := Vector3(-13.0, 9.2, 0.0)
+	var steel := _steel_grey()
+	var dark := _dark()
+	lump([[Vector3(13.4, 0.5, 2.0), at + Vector3(0, -1.55, -0.6)], [Vector3(13.4, 0.6, 2.3), at + Vector3(0, 1.62, -0.75)], [Vector3(0.6, 3.3, 1.9), at + Vector3(-6.5, 0, -0.6)], [Vector3(0.6, 3.3, 1.9), at + Vector3(6.5, 0, -0.6)],
+			[Vector3(12.6, 0.3, 1.2), at + Vector3(0, -1.95, -0.3)]], steel)
+	var bars := []
+	for i in 7:
+		bars.append([Vector3(0.16, 2.8, 0.2), at + Vector3(-6.0 + i * 2.0, 0.02, -1.32), Vector3(-9, 0, 0)])
+	lump(bars, dark)
+	box(Vector3(12.4, 2.7, 0.04), at + Vector3(0, 0.02, -1.28), _window(), null, Vector3(-9, 0, 0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_glow(Vector3(12.0, 0.08, 0.08), at + Vector3(0, -1.72, -1.62), Vector3.FORWARD, 1, 2.0)
+
+
+## Glass with a dim room behind it: consoles along the sill, lamps in its roof.
+static func _window() -> ShaderMaterial:
+	return CineKit.shader_mat("
+shader_type spatial;
+render_mode specular_schlick_ggx;
+varying vec3 p;
+varying vec3 eye;
+void vertex() { p = VERTEX; eye = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz; }
+float hash(float n) { return fract(sin(n * 91.7) * 4375.5); }
+void fragment() {
+	vec3 d = normalize(p - eye);
+	// (the back wall is 3 m in, the roof a little over the glass)
+	float t = 3.0 / max(d.z, 0.05);
+	vec3 q = p + d * t;
+	float roof = (1.5 - p.y) / max(d.y, 0.001);
+	vec3 c = vec3(0.020, 0.030, 0.046);
+	if (d.y > 0.0 && roof < t) {
+		q = p + d * roof;
+		c = vec3(0.016, 0.022, 0.032) + vec3(0.62, 0.78, 1.0) * 0.9 * smoothstep(0.75, 0.6, abs(fract(q.x / 2.1) - 0.5) * 2.1) * smoothstep(0.16, 0.08, abs(q.z - 1.4));
+	} else {
+		float i = floor(q.x / 1.1);
+		vec2 f = vec2(fract(q.x / 1.1) - 0.5, q.y - 0.1);
+		float on = smoothstep(0.40, 0.37, abs(f.x)) * smoothstep(0.34, 0.31, abs(f.y));
+		float line = 0.55 + 0.45 * step(0.5, fract(q.y * 9.0 + hash(i) * 3.0)) * step(f.x + 0.4, 0.3 + 0.6 * hash(i + floor(q.y * 9.0)));
+		c += on * line * mix(vec3(0.10, 0.34, 0.60), vec3(0.60, 0.30, 0.10), step(0.8, hash(i + 3.0)));
+		c += vec3(0.03, 0.045, 0.07) * smoothstep(-1.2, 1.4, q.y);
+	}
+	ALBEDO = vec3(0.01);
+	EMISSION = c * 0.75;
+	ROUGHNESS = 0.08;
+	SPECULAR = 0.6;
+}", {})
 
 
 ## The ribs, the beam over the dock, the girders under the roof, the catwalk
@@ -343,41 +361,16 @@ func _steel() -> void:
 			rod(Vector3(e[0], e[1], a - 0.5), Vector3(e[0], e[1], b + 0.5), e[2], worn(Color("5b6066") if float(e[2]) < 0.25 else Color("6b4a34"), 1.4, 0.8, 0.5, 0.4, 0.0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-## Plates like the ship's own hangar deck, and what is painted on them.
+## The deck, and what is painted on it. The long lamps under the roof and the
+## sky in the mouth shine back from it.
 func _deck() -> void:
-	if not _kept.has("bastion_deck"):
-		var kit := ShipKit._parts("Platform_Metal2")
-		var tile := 2.97
-		var list := []
-		for i in 5:
-			for j in 6:
-				var tools := {}
-				for u in 3:
-					for v in 5:
-						var at := Vector3(-22.4 + tile * (i * 3 + u + 0.5), 0, 0.2 - tile * 1.01 * (j * 5 + v + 0.5))
-						for p in kit:
-							var mesh: Mesh = p[0]
-							for s in mesh.get_surface_count():
-								var mat := ShipKit._paint("hangar_deck", mesh.surface_get_material(s))
-								if not tools.has(mat):
-									tools[mat] = SurfaceTool.new()
-								(tools[mat] as SurfaceTool).append_from(mesh, s, Transform3D(Basis.from_scale(Vector3(tile, 4.0, tile * 1.01) / 4.0), at) * (p[1] as Transform3D))
-				var out := ArrayMesh.new()
-				for mat in tools:
-					(tools[mat] as SurfaceTool).commit(out)
-					out.surface_set_material(out.get_surface_count() - 1, mat)
-				list.append(out)
-		_kept["bastion_deck"] = list
-	for mesh in _kept["bastion_deck"]:
-		var n := MeshInstance3D.new()
-		n.mesh = mesh
-		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(n)
-	var yellow := worn(Color("b98b26"), 1.6, 0.85, 0.75, 0.0, 0.0)
+	deck_hall(Vector3(-22.0, 0, 0.56), Vector3(EDGE, 0, FAR), Vector2i(4, 6), {"box": Vector2(40.0, 13.2), "strips": 6.3, "middle": -0.9, "every": Vector3(11.5, 10.1, -10.0),
+			"mouth": Vector3(FAR, MOUTH.x, MOUTH.y), "sky": Vector3(0.20, 0.30, 0.46) if not is_red else Vector3(0.10, 0.12, 0.22)})
+	var lane := worn(Color("5e211a"), 1.6, 0.85, 0.7, 0.0, 0.0)
 	var pale := worn(Color("93a0ad"), 1.6, 0.85, 0.8, 0.0, 0.0)
 	for i in 4:
 		var z := -11.5 - 22.0 * i
-		lump([[Vector3(0.2, 0.012, 21.9), Vector3(-7.6, 0.006, z)], [Vector3(0.2, 0.012, 21.9), Vector3(8.4, 0.006, z)]], yellow, null, false)
+		lump([[Vector3(0.2, 0.012, 21.9), Vector3(-7.6, 0.006, z)], [Vector3(0.2, 0.012, 21.9), Vector3(8.4, 0.006, z)]], lane, null, false)
 	# the walkway from the door to her ramp, and the box in front of it
 	lump([[Vector3(0.12, 0.012, 24.4), Vector3(11.0, 0.007, -14.0)], [Vector3(0.12, 0.012, 17.6), Vector3(14.4, 0.007, -10.6)], [Vector3(6.6, 0.012, 0.12), Vector3(17.7, 0.007, -19.4)],
 			[Vector3(9.9, 0.012, 0.12), Vector3(15.95, 0.007, -34.6)], [Vector3(0.12, 0.012, 8.5), Vector3(11.0, 0.007, -30.4)]], pale, null, false)
@@ -413,34 +406,32 @@ func _deck() -> void:
 ## corridor behind it.
 func _corridor() -> void:
 	var x := DOOR
-	hall("Hall_Door_Large", Vector3(x, 0, 2.75), 0.0, Color("aeb6c0"), 1)
-	for s in [-1.0, 1.0]:
-		var n := hall("Door_Big_L" if s < 0.0 else "Door_Big_R", Vector3(x, 0, 2.75), 0.0, Color("8f98a4"))
-		n.position.x = x + s * 2.4 * K
-	hall("Hall_Light", Vector3(x, 0, 2.75 + M), 0.0, Color("aeb6c0"), 2)
-	hall("Hall_End", Vector3(x, 0, 2.75 + 2.0 * M), 180.0, Color("aeb6c0"), 0)
+	gate(Vector3(x, 0, 0.9), 0.0, "way", false, 1)
+	corridor(Vector3(x, 0, 1.24), Vector3(x, 0, 11.16), "psvlpcplsp", "psplcpvlsp", "--o----o--", "way", [1])
+	end(Vector3(x, 0, 11.33), 180.0, "way", 2)
 	var steel := _steel_grey()
-	lump([[Vector3(1.0, 5.6, 1.3), Vector3(x - 3.2, 2.8, -0.15)], [Vector3(1.0, 5.6, 1.3), Vector3(x + 3.2, 2.8, -0.15)], [Vector3(7.4, 1.2, 1.3), Vector3(x, 5.1, -0.15)],
-			[Vector3(8.4, 0.35, 1.6), Vector3(x, 5.85, -0.2)], [Vector3(1.7, 5.4, 1.2), Vector3(x - 3.55, 2.7, 0.7)], [Vector3(1.7, 5.4, 1.2), Vector3(x + 3.55, 2.7, 0.7)], [Vector3(7.0, 0.1, 2.0), Vector3(x, -0.055, 0.4)], [Vector3(7.0, 0.7, 1.2), Vector3(x, 5.0, 0.7)], [Vector3(0.4, 5.0, 0.3), Vector3(x - 3.9, 2.5, -0.5)], [Vector3(0.4, 5.0, 0.3), Vector3(x + 3.9, 2.5, -0.5)]], steel)
+	lump([[Vector3(1.0, 5.6, 1.3), Vector3(x - 3.2, 2.8, -0.15)], [Vector3(1.0, 5.6, 1.3), Vector3(x + 3.2, 2.8, -0.15)], [Vector3(7.4, 2.35, 1.3), Vector3(x, 4.53, -0.15)],
+			[Vector3(8.4, 0.35, 1.6), Vector3(x, 5.85, -0.2)], [Vector3(7.8, 1.0, 1.0), Vector3(x, 6.3, 0.3)], [Vector3(1.7, 5.4, 1.2), Vector3(x - 3.65, 2.7, 0.7)], [Vector3(1.7, 5.4, 1.2), Vector3(x + 3.65, 2.7, 0.7)],
+			[Vector3(0.4, 5.0, 0.3), Vector3(x - 3.9, 2.5, -0.5)], [Vector3(0.4, 5.0, 0.3), Vector3(x + 3.9, 2.5, -0.5)]], steel)
 	for s in [-1.0, 1.0]:
-		box(Vector3(0.34, 4.4, 0.05), Vector3(x + s * 2.95, 2.25, -0.83), hazard(0.8, Color("a87a1c")))
-		_glow(Vector3(0.07, 3.9, 0.06), Vector3(x + s * 2.72, 2.3, -0.8), Vector3.FORWARD, 1, 1.3)
-	_glow(Vector3(5.2, 0.09, 0.06), Vector3(x, 4.55, -0.8), Vector3.FORWARD, 1)
-	sign_("DECK 6  AFT", Vector3(x, 5.14, -0.83), 180.0, Color("cfe6ff"), 0.42)
+		box(Vector3(0.34, 3.3, 0.05), Vector3(x + s * 2.95, 1.7, -0.83), hazard(0.8, Color("a87a1c")))
+		_glow(Vector3(0.07, 2.9, 0.06), Vector3(x + s * 2.74, 1.75, -0.82), Vector3.FORWARD, 1, 1.3)
+	_glow(Vector3(5.2, 0.09, 0.06), Vector3(x, 3.62, -0.82), Vector3.FORWARD, 1)
+	sign_("DECK 6  AFT", Vector3(x, 4.62, -0.83), 180.0, Color("cfe6ff"), 0.42)
 	# the freight door beside it, shut: two leaves as high as the hall
 	var ribs := [[Vector3(3.3, 13.4, 0.5), Vector3(-1.66, 6.7, 0.5)], [Vector3(3.3, 13.4, 0.5), Vector3(1.66, 6.7, 0.5)]]
 	for k in 6:
 		for s in [-1.0, 1.0]:
 			ribs.append([Vector3(2.8, 0.4, 0.26), Vector3(s * 1.7, 1.2 + k * 2.2, 0.2)])
-	lump(ribs, worn(Color("55616c"), 2.6, 0.7, 0.52, 0.3, 0.2))
+	lump(ribs, worn(Color("43464e"), 2.6, 0.7, 0.5, 0.3, 0.2))
 	lump([[Vector3(0.9, 13.6, 1.1), Vector3(-3.7, 6.8, 0.0)], [Vector3(0.9, 13.6, 1.1), Vector3(3.7, 6.8, 0.0)], [Vector3(8.3, 1.0, 1.1), Vector3(0, 13.4, 0.0)]], steel)
 	for s in [-1.0, 1.0]:
 		box(Vector3(0.34, 13.0, 0.05), Vector3(s * 0.2, 6.6, 0.22), hazard(1.2, Color("a87a1c"))).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_bar_post(Vector3(s * 3.7, 1.7, -0.552), Vector3.FORWARD, 2.7, 0.34, 0)
 	sign_("HANGAR 2", Vector3(0, 8.9, -0.0), 180.0, Color(0.66, 0.72, 0.78), 1.15, null, false)
-	var l := ShipKit.lamp(self, Vector3(x, 4.1, 4.2), Color("d4e2ff"), 2.4, 6.0, false)
+	var l := ShipKit.lamp(self, Vector3(x, 2.9, 4.2), Color("d4e2ff"), 2.0, 6.0, false)
 	lamps.append({"light": l, "cold": 2.4, "red": 2.6, "col": Color("ff4a2a"), "group": 1})
-	var l2 := ShipKit.lamp(self, Vector3(x, 4.1, 8.6), Color("d4e2ff"), 2.2, 6.0, false)
+	var l2 := ShipKit.lamp(self, Vector3(x, 2.9, 8.6), Color("d4e2ff"), 1.8, 6.0, false)
 	lamps.append({"light": l2, "cold": 2.2, "red": 2.8, "col": RED, "group": 2})
 
 
@@ -896,6 +887,8 @@ func _spot(from: Vector3, to: Vector3, cold: float, red_: float, angle: float, r
 	lamps.append({"light": l, "cold": cold, "red": red_, "col": col, "group": group, "white": white})
 	if shadow:
 		l.shadow_blur = 1.1
+		l.shadow_bias = 0.14          # (the posts beside it were ruled with fine lines)
+		l.shadow_normal_bias = 4.0
 		_keys.append([l, to])
 	return l
 
@@ -1061,7 +1054,7 @@ func _busy() -> void:
 	_stands(_hand("mech_a", ["engineer"], "life/wrench"), -10.7, -15.8, 218.0)
 	# stores: one lifts, one carries, one ticks it off (he keeps clear of the
 	# squad's two lanes, and meets the one who walks across a good metre apart)
-	_stands(_hand("hand_a", ["trooper"], "life/lift_box"), 15.4, -35.9, 150.0)
+	_stands(_hand("hand_a", ["trooper"], "life/lift_box"), 15.37, -35.84, 150.0)
 	_stands(_hand("hand_b", ["engineer"], "life/datapad"), 13.4, -36.6, 74.0).hand_prop(CrewWalk._datapad())
 	var c := _hand("hand_c", ["trooper"], "walk/carry")
 	ShipKit.prop(c, "case", "Case", Vector3(0, 0.98, 0.42), 0.0, Color("aab2ba"), 0.6)
@@ -1120,7 +1113,7 @@ func _plan() -> void:
 	# walls: port, back (with the door in it), the mouth, starboard with the gate in its rail
 	for e in [[Vector3(-22.4, 0, -45), Vector3(2.4, 2, 92)], [Vector3(-7.0, 0, 0.5), Vector3(33.0, 2, 1.9)], [Vector3(19.7, 0, 0.5), Vector3(10.2, 2, 1.9)], [Vector3(0, 0, FAR - 0.2), Vector3(46, 2, 3.2)],
 			[Vector3(EDGE + 0.6, 0, (GATE.z + 1.6) / 2.0), Vector3(1.0, 2, -(GATE.z + 1.6))], [Vector3(EDGE + 0.6, 0, (GATE.z - 1.6 + FAR) / 2.0), Vector3(1.0, 2, GATE.z - 1.6 - FAR)],
-			[Vector3(DOOR - 2.7, 0, 7.0), Vector3(1.0, 2, 14.4)], [Vector3(DOOR + 2.7, 0, 7.0), Vector3(1.0, 2, 14.4)], [Vector3(DOOR, 0, 13.0), Vector3(6, 2, 1)],
+			[Vector3(DOOR - 2.7, 0, 7.0), Vector3(1.0, 2, 14.4)], [Vector3(DOOR + 2.7, 0, 7.0), Vector3(1.0, 2, 14.4)], [Vector3(DOOR, 0, 11.6), Vector3(6, 2, 1)],
 			[GATE + Vector3(4.4, 0, -1.75), Vector3(8.4, 2, 0.5)], [GATE + Vector3(4.4, 0, 1.75), Vector3(8.4, 2, 0.5)], [GATE + Vector3(8.2, 0, 0), Vector3(0.6, 2, 4)]]:
 		solid(e[0], e[1])
 	for i in RIBS.size():
@@ -1190,7 +1183,7 @@ func _floor(p: Vector2) -> float:
 			return (ship.transform * Vector3(on.x + GATE.x - SHIP.x, GATE.y - SHIP.y, on.z + GATE.z - SHIP.z)).y
 	var x := p.x - GATE.x
 	if absf(p.y - GATE.z) > 1.9 or x < -RAMP - 0.5 or x > 9.0:
-		return kit_floor(p) if p.y > -6.0 else 0.0       # (the sill of the way in)
+		return 0.0
 	if x >= 0.0:
 		return GATE.y if _gone < 0.0 else 0.0
 	if _open < 0.5:

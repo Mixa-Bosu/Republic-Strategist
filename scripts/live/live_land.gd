@@ -377,6 +377,40 @@ func pour(up: Node3D = null) -> void:
 	_pile = {}
 
 
+## One side of a room of theirs, `at` its foot and facing +z (turned by yaw):
+## padded panels between steel ribs, two rows of them and a bare strip on top.
+func panelled(at: Vector3, yaw: float, long: float, high: float, rib := Color("77695a"), pad := Color("6b5846"), stains := 0.35) -> void:
+	var pads := [worn(pad, 1.6, 0.8, 0.8, 0.05, stains), worn(pad.darkened(0.18), 1.6, 0.8, 0.8, 0.05, stains)]
+	var steel := worn(rib, 1.4, 0.9, 0.55, 0.25, 0.2)
+	var b := Basis(Vector3.UP, deg_to_rad(yaw))
+	var turn := Vector3(0, yaw, 0)
+	slab(worn(Color("2b2724"), 1.6, 0.8, 0.7, 0.2, 0.2), Vector3(long, high, 0.24), at + b * Vector3(0, high * 0.5, -0.17), turn)
+	var n := maxi(1, roundi(long / 1.1))
+	var s := long / n
+	for i in n:
+		for j in 2:
+			slab(pads[(i + j) % 2], Vector3(s - 0.14, [0.86, 0.8][j], 0.1), at + b * Vector3(s * (i + 0.5) - long * 0.5, [0.62, 1.52][j], 0.0), turn)
+	for i in n + 1:
+		slab(steel, Vector3(0.09, high, 0.13), at + b * Vector3(s * i - long * 0.5, high * 0.5, 0.01), turn)
+	slab(steel, Vector3(long, 0.16, 0.14), at + b * Vector3(0, 0.08, 0.01), turn)
+	slab(steel, Vector3(long, 0.1, 0.2), at + b * Vector3(0, 2.05, 0.03), turn)
+	pour()
+
+
+## Where a shot went into a wall.
+func burn_mark(at: Vector3, yaw: float, size: float) -> void:
+	var n := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * size
+	n.mesh = q
+	var m := BattleFx.paint(["scorch_a", "scorch_b", "scorch_c"][rng.randi() % 3], Color(0.05, 0.04, 0.035, 0.9), false, false)
+	n.material_override = m
+	n.position = at
+	n.rotation_degrees = Vector3(0, yaw, rng.randf() * 360.0)
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(n)
+
+
 # ---------------------------------------------------------------- air
 
 ## A column of black smoke, risen already: it leans with the wind, grows and

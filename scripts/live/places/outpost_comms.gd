@@ -108,27 +108,11 @@ func _shell() -> void:
 	for z in [-1.7, -0.2, 1.3]:
 		slab(steel, Vector3(W * 2.0, 0.22, 0.2), Vector3(0, H - 0.1, z))
 	pour()
-	# Padded walls between steel ribs, as the droids' own comms rooms have them.
-	var side := func(at: Vector3, yaw: float, long: float, from: float, to: float) -> void:
-		var b := Basis(Vector3.UP, deg_to_rad(yaw))
-		slab(dark, Vector3(long, H, 0.24), at + b * Vector3(0, H * 0.5, -0.17), Vector3(0, yaw, 0))
-		var n := maxi(1, roundi((to - from) / 1.1))
-		var s := (to - from) / n
-		for i in n:
-			var x := from + s * (i + 0.5)
-			for e in [[0.62, 0.86], [1.52, 0.8]]:
-				slab(pad if (i + int(e[0] * 2.0)) % 2 == 0 else pad2, Vector3(s - 0.14, e[1], 0.1), at + b * Vector3(x, e[0], 0.0), Vector3(0, yaw, 0))
-		for i in n + 1:
-			slab(steel, Vector3(0.09, H, 0.13), at + b * Vector3(from + s * i, H * 0.5, 0.01), Vector3(0, yaw, 0))
-		slab(steel, Vector3(to - from, 0.16, 0.14), at + b * Vector3((from + to) * 0.5, 0.08, 0.01), Vector3(0, yaw, 0))
-		slab(steel, Vector3(to - from, 0.1, 0.2), at + b * Vector3((from + to) * 0.5, 2.05, 0.03), Vector3(0, yaw, 0))
-	side.call(Vector3(-W, 0, (SOUTH + NORTH) * 0.5), 90.0, SOUTH - NORTH + 0.5, -2.8, 2.8)
-	pour()
-	side.call(Vector3(W, 0, (SOUTH + NORTH) * 0.5), -90.0, SOUTH - NORTH + 0.5, -2.8, 2.8)
-	pour()
+	panelled(Vector3(-W, 0, (SOUTH + NORTH) * 0.5), 90.0, 5.6, H)
+	panelled(Vector3(W, 0, (SOUTH + NORTH) * 0.5), -90.0, 5.6, H)
 	# South, with the door in it.
 	var gap := Vector2(-2.4, -1.2)
-	side.call(Vector3((gap.y + W) * 0.5, 0, SOUTH), 180.0, W - gap.y, -(W - gap.y) * 0.5, (W - gap.y) * 0.5)
+	panelled(Vector3((gap.y + W) * 0.5, 0, SOUTH), 180.0, W - gap.y, H)
 	slab(dark, Vector3(gap.x + W, H, 0.24), Vector3((gap.x - W) * 0.5, H * 0.5, SOUTH + 0.17))
 	slab(dark, Vector3(gap.y - gap.x, H - 2.2, 0.24), Vector3((gap.x + gap.y) * 0.5, (H + 2.2) * 0.5, SOUTH + 0.17))
 	for x in gap_edges(gap):
@@ -339,20 +323,7 @@ func _rest() -> void:
 	sparks(Vector3(0.66, 1.7, 1.02), Vector3(0.1, -0.6, -0.4), 5.0 if not _dead else 1.8)
 	# Where shots went into the wall.
 	for e in [[Vector3(-W + 0.09, 1.7, 1.55), 90.0, 0.7], [Vector3(-W + 0.09, 1.1, -1.4), 90.0, 0.5], [Vector3(2.1, 1.75, SOUTH - 0.09), 180.0, 0.8], [Vector3(0.6, 1.3, SOUTH - 0.09), 180.0, 0.55]]:
-		_burn_mark(e[0], e[1], e[2])
-
-
-func _burn_mark(at: Vector3, yaw: float, size: float) -> void:
-	var n := MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2.ONE * size
-	n.mesh = q
-	var m := BattleFx.paint(["scorch_a", "scorch_b", "scorch_c"][rng.randi() % 3], Color(0.05, 0.04, 0.035, 0.9), false, false)
-	n.material_override = m
-	n.position = at
-	n.rotation_degrees = Vector3(0, yaw, rng.randf() * 360.0)
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(n)
+		burn_mark(e[0], e[1], e[2])
 
 
 ## Light you can see in the dust, from the window down to the floor.
@@ -519,7 +490,7 @@ func _burnt(already: bool) -> void:
 	for s in _screens:
 		if s[2]:
 			(s[0] as ShaderMaterial).set_shader_parameter("col", Vector3(s[1].r, s[1].g, s[1].b) * 0.04)
-	_burn_mark(TX + Vector3(-0.66, 1.75, 0.05), 90.0, 2.2)
+	burn_mark(TX + Vector3(-0.66, 1.75, 0.05), 90.0, 2.2)
 	smoke(TX + Vector3(0.1, 2.1, 0.1), 1.1, Color(0.20, 0.185, 0.17, 0.62), 22, Vector3(0.16, 0.14, -0.1), Vector3(0.3, 0.2, 0.3), 6.0)
 	smoke(Vector3(-0.4, 2.35, 0.1), 1.9, Color(0.34, 0.31, 0.28, 0.34), 16, Vector3(0.05, 0.0, -0.12), Vector3(2.4, 0.15, 1.8), 9.0)
 	fire(TX + Vector3(0.1, 0.72, 0.15), 0.5, 3.4, 2.2)

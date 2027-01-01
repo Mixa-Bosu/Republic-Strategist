@@ -81,10 +81,25 @@ const BLADE := {
 ## A droid throws something with its left hand, its blaster in the right one: the
 ## clones' throw, the other way round. Run: ... -s res://tools/bake_anims.gd -- throw
 const THROW := {"throw": ["fight:throw", false]}
+## A B2 has its blasters in its arms and nothing to hold: it stands and walks
+## upright, its arms hanging. The steps it has no other clip for keep the rifle
+## pack's legs, with its own back and arms on them: [legs, the rest]. "stalk" is
+## its slow walk, 1.5 m/s. Run: ... -s res://tools/bake_anims.gd -- b2
+const B2 := {
+	"stand": ["hub:unarmed_idle", true], "stalk": ["walk:stiff", true], "legs": ["stride:stern", true], "jog": ["run:stiff", true],
+}
+const B2_MIX := {
+	"idle": ["stand", "stand"], "idle_aiming": ["stand", "stand"], "walk_forward": ["legs", "stalk"], "run_forward": ["run_forward", "jog"],
+	"idle_crouching": ["idle_crouching", "stand"], "idle_crouching_aiming": ["idle_crouching_aiming", "stand"],
+	"turn_90_left": ["turn_90_left", "stand"], "turn_90_right": ["turn_90_right", "stand"],
+	"walk_backward": ["walk_backward", "stalk"], "walk_left": ["walk_left", "stand"], "walk_right": ["walk_right", "stand"],
+	"run_backward": ["run_backward", "jog"], "run_left": ["run_left", "stand"], "run_right": ["run_right", "stand"],
+}
 ## How it gets round somebody with the sword up: the legs of its own steps
 ## under the rest of its idle.
 const ROUND := {"step_left": "walk_left", "step_right": "walk_right", "step_back": "walk_backward"}
 const LEGS := ["Pelvis", "Thigh", "Calf", "Foot", "Toe"]
+const AHEAD := Vector3(0, -1, 0)          # (in the skeleton's own space)
 const CLONE_MODEL := "res://assets/models/clone_unassigned.fbx"
 const DROID_MODELS := {"droid_b1": "res://assets/models/droid_b1.fbx", "droid_b2": "res://assets/models/droid_b2.fbx"}
 const FPS := 30.0
@@ -98,6 +113,8 @@ func _init() -> void:
 	if only.is_empty() or only.has("droids"):
 		for key in DROID_MODELS:
 			_bake_droid(DROID_MODELS[key], "res://assets/anims/%s.res" % key)
+	if only.is_empty() or only.has("droids") or only.has("b2"):
+		_bake_b2("res://assets/anims/droid_b2.res")
 	if only.is_empty() or only.has("cook"):
 		_bake_droid(DROID_MODELS.droid_b1, "res://assets/anims/droid_cook.res", COOK)
 	if only.is_empty() or only.has("officer"):
@@ -139,6 +156,75 @@ func _steps_round(path: String, from: String) -> void:
 	ResourceSaver.save(lib, path, ResourceSaver.FLAG_COMPRESS)
 
 
+func _bake_b2(path: String) -> void:
+	var own := _bake_droid(DROID_MODELS.droid_b2, "", B2)
+	var lib: AnimationLibrary = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE).duplicate(true)
+	var model: Node = (load(DROID_MODELS.droid_b2) as PackedScene).instantiate()
+	var sk := _skeleton(model)
+	var mixed := {"stalk": own.get_animation("stalk")}
+	for clip: String in B2_MIX:
+		var from := B2_MIX[clip].map(func(n: String) -> Animation: return own.get_animation(n) if own.has_animation(n) else lib.get_animation(n)) as Array
+		mixed[clip] = from[0] if from[0] == from[1] else _legs_under(sk, from[0], from[1])
+	for clip: String in mixed:
+		if lib.has_animation(clip):
+			lib.remove_animation(clip)
+		lib.add_animation(clip, (mixed[clip] as Animation).duplicate(true))
+	model.free()
+	print("saved ", path, " err=", ResourceSaver.save(lib, path, ResourceSaver.FLAG_COMPRESS), " anims=", lib.get_animation_list().size())
+
+
+## One clip's hips and legs under another one's back and arms. A swing of the
+## arms takes one round of the steps, each arm against its own leg.
+static func _legs_under(sk: Skeleton3D, legs: Animation, top: Animation) -> Animation:
+	var out := legs.duplicate(true) as Animation
+	for i in range(out.get_track_count() - 1, -1, -1):
+		if not LEGS.any(func(l: String) -> bool: return String(out.track_get_path(i)).contains(l)):
+			out.remove_track(i)
+	var walks := top.length < 2.0
+	var late := _left_ahead(sk, top) - _left_ahead(sk, legs) if walks else 0.0
+	var hips := sk.find_bone("ValveBiped.Bip01_Pelvis")
+	var n := maxi(1, roundi(legs.length * FPS))
+	for i in top.get_track_count():
+		var bone := String(top.track_get_path(i).get_concatenated_subnames())
+		if top.track_get_type(i) != Animation.TYPE_ROTATION_3D or LEGS.any(func(l: String) -> bool: return bone.contains(l)):
+			continue
+		var t := out.add_track(Animation.TYPE_ROTATION_3D)
+		out.track_set_path(t, top.track_get_path(i))
+		for f in n + 1:
+			var at := legs.length * f / n
+			var there := fposmod(f / float(n) + late, 1.0) * top.length if walks else minf(at, top.length)
+			var q := top.rotation_track_interpolate(i, there)
+			if sk.get_bone_parent(sk.find_bone(bone)) == hips:
+				# (whichever way its hips turn, its back stays as it was)
+				q = _pelvis(sk, legs, at).inverse() * _pelvis(sk, top, there) * q
+			out.rotation_track_insert_key(t, at, q.normalized())
+	return out
+
+
+static func _pelvis(sk: Skeleton3D, a: Animation, at: float) -> Quaternion:
+	return a.rotation_track_interpolate(a.find_track(NodePath(".:ValveBiped.Bip01_Pelvis"), Animation.TYPE_ROTATION_3D), at)
+
+
+## When its left foot is furthest ahead of the right one (0 to 1).
+static func _left_ahead(sk: Skeleton3D, a: Animation) -> float:
+	var best := -INF
+	var when := 0.0
+	for f in 40:
+		var x := {}
+		for s in ["L", "R"]:
+			var at := Transform3D(Basis(_pelvis(sk, a, a.length * f / 40.0)), Vector3.ZERO)
+			for b in ["Thigh", "Calf", "Foot"]:
+				var bone := "ValveBiped.Bip01_%s_%s" % [s, b]
+				var rest := sk.get_bone_rest(sk.find_bone(bone))
+				at *= Transform3D(Basis(a.rotation_track_interpolate(a.find_track(NodePath(".:" + bone), Animation.TYPE_ROTATION_3D), a.length * f / 40.0)), rest.origin)
+			x[s] = at.origin
+		var ahead := (x.L as Vector3 - x.R as Vector3).dot(AHEAD)
+		if ahead > best:
+			best = ahead
+			when = f / 40.0
+	return when
+
+
 static func _skeleton(n: Node) -> Skeleton3D:
 	var found := n.find_children("*", "Skeleton3D", true, false)
 	return found[0] if not found.is_empty() else null
@@ -177,7 +263,7 @@ static func _other_side(sk: Skeleton3D, i: int) -> int:
 
 
 ## mirrored: left for right.
-func _bake_droid(model_path: String, out: String, clips := DROID, mirrored := false) -> void:
+func _bake_droid(model_path: String, out: String, clips := DROID, mirrored := false) -> AnimationLibrary:
 	var model: Node = (load(model_path) as PackedScene).instantiate()
 	var tsk := _skeleton(model)
 	var t_rest := _global_rests(tsk)
@@ -264,8 +350,10 @@ func _bake_droid(model_path: String, out: String, clips := DROID, mirrored := fa
 		lib.add_animation(key, b)
 	model.free()
 	clone.free()
-	var err := ResourceSaver.save(lib, out, ResourceSaver.FLAG_COMPRESS)
-	print("saved ", out, " err=", err, " anims=", lib.get_animation_list().size())
+	if out != "":
+		var err := ResourceSaver.save(lib, out, ResourceSaver.FLAG_COMPRESS)
+		print("saved ", out, " err=", err, " anims=", lib.get_animation_list().size())
+	return lib
 
 
 func _bake(list: Dictionary, out: String, in_place: bool) -> void:

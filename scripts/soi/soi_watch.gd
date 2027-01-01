@@ -575,7 +575,7 @@ func _pose(dt: float) -> void:
 		rig.drive("", 1.0, 0.25)
 	elif speed > 0.12 or turning > 0.5 and state != OFF and not plants:
 		rig.state = DroidRig.IDLE
-		rig.drive("walk_forward", clampf(maxf(speed, turning * 0.32) / 1.55, 0.4, 1.4), 0.25)
+		rig.drive("stalk" if kind == "b2" else "walk_forward", clampf(maxf(speed, turning * 0.32) / 1.55, 0.4, 1.4), 0.25)
 	else:
 		rig.state = DroidRig.IDLE
 		rig.drive("", 1.0, 0.35)

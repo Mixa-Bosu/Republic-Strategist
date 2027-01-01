@@ -372,7 +372,7 @@ func _on_beat(dt: float) -> void:
 	vel = vel.move_toward(Vector3(d.x, 0, d.y).normalized() * pace, 4.0 * dt)
 	_moves(dt)
 	_swing(atan2(vel.x, vel.z), 5.0, 2.4, dt)
-	var clip := rig.strolls("march", "across")
+	var clip := rig.strolls("march", "across") if kind != "b2" else "stalk"
 	if pace > 2.4:
 		rig.drive("run_forward", pace / float(how.clip), 0.25)
 	else:
@@ -484,7 +484,7 @@ func _runs(dt: float) -> void:
 	var real := vel.length()
 	if real > 0.3:
 		_swing(atan2(vel.x, vel.z), 12.0, 9.0, dt)
-	rig.drive("run_forward", clampf(real / float(how.clip), 0.5, 1.3), 0.18)
+	rig.drive("run_forward" if kind != "b2" else "stalk", clampf(real / float(how.clip), 0.5, 1.3), 0.18)
 	if there or _stuck > 1.2 or t > 9.0:
 		_go(HIDE)
 		_wait = _rng.randf_range(how.hides[0], how.hides[1])

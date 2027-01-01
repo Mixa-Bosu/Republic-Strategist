@@ -286,11 +286,14 @@ func _solid_pod() -> void:
 
 # ---------------------------------------------------------------- who's in it
 
+const STANDS := [Vector3(1.10, 0, -2.40), Vector3(-1.29, 0, -2.15), Vector3(0.0, 0, -2.3)]
+
 ## Somebody in the fight, theirs or ours: he goes where he's told, points his
 ## blaster at what he's told and falls when he's hit.
 class Soldier:
 	extends RefCounted
-	const WALKS := {"walk_forward": 1.55, "walk_backward": 1.35, "walk_left": 1.3, "walk_right": 1.3, "run_forward": 4.4, "run_backward": 3.2, "run_left": 3.4, "run_right": 3.4}
+	const WALKS := {"walk_forward": 1.97, "walk_backward": 1.97, "walk_left": 1.97, "walk_right": 1.97, "run_forward": 4.92, "run_backward": 4.92, "run_left": 4.92, "run_right": 4.92,
+			"stalk": 1.5}          # (metres a second by themselves)
 	var rig: Node3D
 	var man := false
 	var big := false
@@ -376,6 +379,8 @@ class Soldier:
 			var off := angle_difference(yaw, atan2(dir.x, dir.z))
 			var gait := "run_" if speed > 2.2 else "walk_"
 			c = gait + ("forward" if absf(off) < 0.85 else ("backward" if absf(off) > 2.3 else ("left" if off > 0.0 else "right")))
+			if big and c == "walk_forward":
+				c = "stalk"
 			k = clampf(speed / float(WALKS[c]), 0.5, 1.5)
 			step += speed * delta
 			if step > (1.15 if speed > 2.2 else 0.72):
@@ -1116,6 +1121,11 @@ func _fly(delta: float) -> void:
 		var on := 0.075
 		if n.position.y < on and v.y < 0.0:
 			n.position.y = on
+			for p: Vector3 in STANDS:
+				# (nothing stays lying where somebody is about to put his boots)
+				var off := Vector3(n.position.x - p.x, 0, n.position.z - p.z)
+				if off.length() < 0.85:
+					v += off.normalized() * (0.95 - off.length()) * 4.0
 			if v.y > -1.6:
 				_bits.erase(e)
 				n.rotation = Vector3(deg_to_rad(float(e[3])), n.rotation.y, 0.0)
